@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map::Tube — Interactive Metro Routing & CPAN Explorer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            overflow: hidden;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        /* SVG Map transitions and animations */
+        .map-line {
+            transition: opacity 0.35s ease, stroke-width 0.35s ease;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .station-node {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+            cursor: pointer;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+        .station-node:hover {
+            transform: scale(1.28);
+        }
+        .station-label {
+            transition: opacity 0.35s ease, fill 0.2s ease, font-weight 0.2s ease;
+            user-select: none;
+            pointer-events: none;
+        }
+        @keyframes pulseRing {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.9;
+            }
+            70% {
+                transform: scale(2.4);
+                opacity: 0;
+            }
+            100% {
+                transform: scale(2.4);
+                opacity: 0;
+            }
+        }
+        .pulse-marker {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulseRing 2s infinite ease-out;
+        }
+        @keyframes dashFlow {
+            to {
+                stroke-dashoffset: -24;
+            }
+        }
+        .route-flow-overlay {
+            stroke-dasharray: 6 6;
+            animation: dashFlow 1s linear infinite;
+        }
+        /* Subtle blueprint grid background for map canvas */
+        .transit-canvas-bg {
+            background-color: #F8FAFC;
+            background-image: 
+                radial-gradient(#CBD5E1 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none md:select-auto">
+
+    <!-- Top Navigation Bar (Metroteca-inspired Swiss Transit Header) -->
+    <header class="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between z-30 shrink-0 shadow-xs">
+        <div class="flex items-center gap-3 md:gap-5">
+            <!-- Map::Tube Brand Identity -->
+            <a href="#top" onclick="resetAll(); return false;" class="flex items-center gap-2.5 group">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm group-hover:bg-blue-600 transition-colors">
+                    <!-- Stylized Metro Roundel / Node Graph SVG -->
+                    <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="7" />
+                        <line x1="2" y1="12" x2="22" y2="12" stroke-width="2.8" />
+                        <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-extrabold tracking-tight text-slate-900 text-base md:text-lg leading-none">Map::Tube</span>
+                        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-code font-semibold bg-blue-50 text-blue-700 border border-blue-200">CPAN</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:block">Graph-Based Metro Routing Engine</span>
+                </div>
+            </a>
+
+            <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+
+            <!-- Network / City Selector -->
+            <div class="relative flex items-center gap-2">
+                <label for="citySelector" class="sr-only">Select Metro Network</label>
+                <div class="relative flex items-center">
+                    <span id="cityFlag" class="absolute left-3 text-base pointer-events-none">🇬🇧</span>
+                    <select id="citySelector" onchange="handleCitySelectChange(this.value)" 
+                        class="appearance-none bg-slate-100 hover:bg-slate-200/70 text-slate-900 font-semibold text-xs sm:text-sm rounded-xl pl-9 pr-9 py-2 border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all cursor-pointer">
+                        <option value="london">London Underground (Map::Tube::London)</option>
+                        <option value="delhi">Delhi Metro (Map::Tube::Delhi)</option>
+                        <option value="kolkatta">Kolkata Metro (Map::Tube::Kolkatta)</option>
+                        <option value="barcelona">Barcelona Metro (Map::Tube::Barcelona)</option>
+                        <option value="madrid">Madrid Metro (Map::Tube::Madrid)</option>
+                        <option value="custom">+ Custom GitHub URL / Schema...</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-3 pointer-events-none"></i>
+                </div>
+                <button onclick="openCustomRepoModal()" title="Load custom GitHub Map::Tube JSON/XML URL or paste schema"
+                    class="hidden lg:inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl border border-slate-200/80 transition-colors cursor-pointer">
+                    <i data-lucide="git-pull-request" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span>Load URL</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Header Actions -->
+        <div class="flex items-center gap-2 md:gap-3">
+            <!-- Live GitHub Source Pill -->
+            <div id="liveSourcePill" class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 text-[11px] font-medium text-emerald-900">
+                <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="liveRepoLabel" class="font-mono-code font-semibold">manwar/Map-Tube-London</span>
+                <span id="liveTimestamp" class="text-emerald-700/80">• Live</span>
+                <a id="liveGithubLink" href="https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json" target="_blank" rel="noopener noreferrer" title="View source on GitHub" class="text-emerald-700 hover:text-emerald-950 ml-0.5">
+                    <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                </a>
+                <button onclick="refreshCurrentNetwork()" title="Refetch from GitHub" class="text-emerald-700 hover:text-emerald-950 ml-0.5 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                </button>
+            </div>
+
+            <button onclick="openInfoModal()" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
+                <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span>Architecture & Docs</span>
+            </button>
+            <a id="metacpanLink" href="https://metacpan.org/pod/Map::Tube::London" target="_blank" rel="noopener noreferrer" 
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-xs transition-all">
+                <span class="hidden sm:inline">MetaCPAN</span>
+                <span class="sm:hidden">CPAN</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- Left Sidebar: Route Planner, Explorer & Perl Code -->
+        <aside id="sidebarPanel" class="w-full md:w-[400px] lg:w-[430px] bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col z-20 shrink-0 max-h-[54vh] md:max-h-full shadow-sm">
+            
+            <!-- Sidebar Mode Tabs -->
+            <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1 shrink-0">
+                <button onclick="switchTab('route')" id="tab-route" 
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-xs border border-slate-200/80">
+                    <i data-lucide="navigation" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span>Route Finder</span>
+                </button>
+                <button onclick="switchTab('lines')" id="tab-lines" 
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-white/60">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Lines & Nodes</span>
+                </button>
+                <button onclick="switchTab('perl')" id="tab-perl" 
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-white/60">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 text-purple-600"></i>
+                    <span>Perl / CPAN</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: ROUTE FINDER -->
+            <div id="panel-route" class="flex-1 flex flex-col overflow-hidden">
+                <!-- Station Inputs Card -->
+                <div class="p-4 border-b border-slate-100 bg-white shrink-0">
+                    <div class="relative flex flex-col gap-2.5">
+                        <!-- Origin Input -->
+                        <div class="relative">
+                            <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">A</div>
+                            <input type="text" id="fromInput" list="stationsList" placeholder="Origin station (or click map)..." autocomplete="off"
+                                onchange="handleStationInput('from', this.value)"
+                                oninput="handleStationInput('from', this.value)"
+                                class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
+                            <button onclick="clearInput('from')" title="Clear origin" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Swap Button Floating Right -->
+                        <button onclick="swapStations()" title="Swap origin & destination"
+                            class="self-end -my-1.5 mr-8 z-10 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-xs hover:bg-slate-50 hover:border-slate-300 flex items-center justify-center text-slate-600 transition-transform active:scale-90">
+                            <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+                        </button>
+
+                        <!-- Destination Input -->
+                        <div class="relative">
+                            <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">B</div>
+                            <input type="text" id="toInput" list="stationsList" placeholder="Destination station..." autocomplete="off"
+                                onchange="handleStationInput('to', this.value)"
+                                oninput="handleStationInput('to', this.value)"
+                                class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
+                            <button onclick="clearInput('to')" title="Clear destination" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <datalist id="stationsList"></datalist>
+                    </div>
+
+                    <!-- Primary CTA & Quick Presets -->
+                    <div class="mt-3 flex items-center gap-2">
+                        <button onclick="calculateRoute()" 
+                            class="flex-1 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
+                            <i data-lucide="route" class="w-4 h-4"></i>
+                            <span>Find Shortest Route</span>
+                        </button>
+                        <button onclick="clearRoute()" title="Reset route"
+                            class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer">
+                            Reset
+                        </button>
+                    </div>
+
+                    <!-- Routing Preference Toggle & Sample Quick Routes -->
+                    <div class="mt-2.5 flex items-center justify-between gap-2">
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                            <input type="checkbox" id="minTransfersToggle" checked onchange="if(state.fromStation && state.toStation) calculateRoute()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                            <span>Minimize line transfers</span>
+                        </label>
+                        <span id="stationCountHint" class="text-[11px] font-mono-code text-slate-400">0 stations</span>
+                    </div>
+
+                    <!-- Sample Quick Routes -->
+                    <div id="sampleRoutesContainer" class="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">Try:</span>
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Route Results Area -->
+                <div id="routeResultsArea" class="flex-1 overflow-y-auto p-4 bg-slate-50/50">
+                    <!-- Default Empty / Welcome State -->
+                    <div id="routeEmptyState" class="h-full flex flex-col items-center justify-center text-center py-6 px-4">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-3">
+                            <i data-lucide="compass" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-800">Plan a Metro Journey</h3>
+                        <p class="text-xs text-slate-500 mt-1 max-w-xs leading-relaxed">
+                            Select an origin and destination station above—or click any two stations directly on the schematic map—to compute the shortest path using <code class="font-mono-code text-slate-700 bg-slate-200/70 px-1 rounded">get_shortest_route()</code>.
+                        </p>
+                    </div>
+
+                    <!-- Dynamic Itinerary Output -->
+                    <div id="routeItinerary" class="hidden space-y-4">
+                        <!-- Summary Metrics Bar -->
+                        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1">
+                                    <i data-lucide="zap" class="w-3.5 h-3.5"></i> Optimal Graph Path
+                                </span>
+                                <span id="routeBadgeModule" class="text-[11px] font-mono-code text-slate-500">Map::Tube::London</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="bg-slate-50 rounded-lg p-2">
+                                    <div id="metricStops" class="text-base font-extrabold text-slate-900">0</div>
+                                    <div class="text-[11px] text-slate-500 font-medium">Stops</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-lg p-2">
+                                    <div id="metricTransfers" class="text-base font-extrabold text-slate-900">0</div>
+                                    <div class="text-[11px] text-slate-500 font-medium">Transfers</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-lg p-2">
+                                    <div id="metricTime" class="text-base font-extrabold text-slate-900">0m</div>
+                                    <div class="text-[11px] text-slate-500 font-medium">Est. Time</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step-by-Step Timeline -->
+                        <div id="itinerarySteps" class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                            <!-- Steps injected via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: LINES & STATIONS EXPLORER -->
+            <div id="panel-lines" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/40">
+                <div class="p-3.5 bg-white border-b border-slate-200 shrink-0">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="explorerSearch" oninput="filterExplorer(this.value)" placeholder="Filter lines or stations..."
+                            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
+                    </div>
+                </div>
+                <div id="linesExplorerList" class="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+                    <!-- Line accordions populated dynamically -->
+                </div>
+            </div>
+
+            <!-- TAB 3: PERL / CPAN LIVE CODE GENERATOR -->
+            <div id="panel-perl" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-900 text-slate-100">
+                <div class="p-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0 gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="switchCodeSubTab('perl')" id="subtab-perl" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-white cursor-pointer">Perl Script</button>
+                        <button onclick="switchCodeSubTab('schema')" id="subtab-schema" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">Parsed Graph Stats</button>
+                    </div>
+                    <button onclick="copyPerlCode()" id="copyPerlBtn"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors cursor-pointer">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Copy</span>
+                    </button>
+                </div>
+                <div id="perlCodeContainer" class="flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed">
+                    <pre id="perlCodeBlock" class="whitespace-pre-wrap text-slate-200"></pre>
+                </div>
+                <div id="schemaInspectorContainer" class="hidden flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed space-y-3 text-slate-300">
+                    <!-- Populated dynamically with live parsed graph topology metrics -->
+                </div>
+                <div class="p-3.5 bg-slate-950/90 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
+                    <span>Install via <code class="text-emerald-400">cpanm</code></span>
+                    <code id="cpanInstallCmd" class="bg-slate-900 px-2 py-1 rounded border border-slate-800 text-slate-200">cpanm Map::Tube::London</code>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Interactive SVG Schematic Map Canvas -->
+        <section class="flex-1 relative transit-canvas-bg overflow-hidden flex flex-col" id="mapViewport">
+            
+            <!-- Top-Left Floating Network Title & Stats Pill -->
+            <div class="absolute top-4 left-4 z-10 pointer-events-none flex flex-col gap-2 max-w-[calc(100%-2rem)]">
+                <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-4 py-2.5 shadow-sm inline-flex items-center gap-3 pointer-events-auto">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 id="mapNetworkTitle" class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">London Underground</h1>
+                            <span id="mapPluginBadge" class="text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">JSON</span>
+                            <a id="mobileGithubBadge" href="https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json" target="_blank" rel="noopener noreferrer"
+                                class="xl:hidden inline-flex items-center gap-1 text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span>GitHub Raw</span>
+                                <i data-lucide="external-link" class="w-3 h-3"></i>
+                            </a>
+                        </div>
+                        <p id="mapNetworkMeta" class="text-[11px] text-slate-500 font-medium mt-0.5">Loading live graph from GitHub...</p>
+                    </div>
+                </div>
+
+                <!-- Active Line Filter Pill (Appears when user clicks a line in Explorer or Legend) -->
+                <div id="activeLineBanner" class="hidden bg-slate-900 text-white rounded-xl px-3.5 py-2 shadow-md items-center gap-2.5 pointer-events-auto self-start">
+                    <span id="activeLineDot" class="w-3 h-3 rounded-full"></span>
+                    <span id="activeLineName" class="text-xs font-semibold">Central Line</span>
+                    <button onclick="clearLineHighlight()" class="ml-1 text-slate-400 hover:text-white cursor-pointer">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Top-Right Layout Mode & Label Density Toolbar -->
+            <div class="absolute top-4 right-4 z-10 flex items-center gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
+                <button onclick="toggleLayoutMode()" id="layoutModeBtn" title="Switch between Smooth Force-Directed Graph and Beck Octilinear 45°/90° Schematic"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span id="layoutModeText">Organic Graph</span>
+                </button>
+                <button onclick="toggleAllLabels()" id="toggleLabelsBtn" title="Toggle station name visibility"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer">
+                    <i data-lucide="tag" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span class="hidden sm:inline" id="toggleLabelsText">Hub Labels</span>
+                </button>
+            </div>
+
+            <!-- Live Fetch Loading Overlay -->
+            <div id="mapLoadingOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center mb-3">
+                    <i data-lucide="loader-2" class="w-6 h-6 text-blue-600 animate-spin"></i>
+                </div>
+                <h3 id="loadingTitle" class="text-sm font-extrabold text-slate-900">Fetching Live Map::Tube Data...</h3>
+                <p id="loadingSubtitle" class="text-xs font-mono-code text-slate-500 mt-1 max-w-md break-all">https://raw.githubusercontent.com/...</p>
+            </div>
+
+            <!-- Network Fetch Error Fallback Overlay -->
+            <div id="mapErrorOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+                <div class="bg-white border border-rose-200 rounded-2xl p-6 max-w-md shadow-lg space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                        <i data-lucide="wifi-off" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-slate-900">Unable to Reach GitHub Raw Endpoint</h3>
+                    <p id="errorDetailText" class="text-xs text-slate-500 leading-relaxed">
+                        Could not download the live map file. You can retry the fetch or paste a raw Map::Tube JSON/XML schema directly.
+                    </p>
+                    <div class="flex items-center justify-center gap-2 pt-2">
+                        <button onclick="refreshCurrentNetwork()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                            Retry Fetch
+                        </button>
+                        <button onclick="openCustomRepoModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
+                            Paste JSON / XML
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Station Popover Card (Appears when clicking a station on the SVG map) -->
+            <div id="stationPopover" class="hidden absolute z-20 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-lg p-3.5 w-72 transition-all">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Station Node</span>
+                            <span id="popoverStationId" class="text-[10px] font-mono-code font-semibold px-1.5 py-0.2 bg-slate-100 text-slate-600 rounded">ID</span>
+                        </div>
+                        <h4 id="popoverStationName" class="text-sm font-extrabold text-slate-900 leading-snug mt-0.5">Baker Street</h4>
+                    </div>
+                    <button onclick="closeStationPopover()" class="text-slate-400 hover:text-slate-700 p-0.5 rounded-lg cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <!-- Line Badges serving this station -->
+                <div id="popoverLines" class="flex flex-wrap gap-1.5 mt-2"></div>
+                <!-- Connected Neighbors -->
+                <div id="popoverNeighbors" class="mt-2 text-[11px] text-slate-500 leading-snug"></div>
+                <!-- Quick Set Origin / Destination Actions -->
+                <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                    <button onclick="setStationFromPopover('from')" 
+                        class="py-1.5 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                        <span>Set Origin</span>
+                    </button>
+                    <button onclick="setStationFromPopover('to')" 
+                        class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                        <span>Set Dest</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive SVG Container -->
+            <div id="svgContainer" class="w-full h-full cursor-grab active:cursor-grabbing flex items-center justify-center">
+                <svg id="metroSvg" class="w-full h-full" viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid meet">
+                    <defs>
+                        <filter id="routeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                            <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.22" />
+                        </filter>
+                        <filter id="nodeShadow" x="-30%" y="-30%" width="160%" height="160%">
+                            <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0F172A" flood-opacity="0.25" />
+                        </filter>
+                    </defs>
+                    <g id="mapTransformGroup">
+                        <!-- Layer 1: Decorative Geography / Grid -->
+                        <g id="layer-geo"></g>
+                        <!-- Layer 2: Base Metro Lines -->
+                        <g id="layer-lines"></g>
+                        <!-- Layer 3: Highlighted Active Route -->
+                        <g id="layer-route"></g>
+                        <!-- Layer 4: Station Nodes -->
+                        <g id="layer-stations"></g>
+                        <!-- Layer 5: Station Typography Labels -->
+                        <g id="layer-labels"></g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Bottom-Left Line Legend Overlay -->
+            <div class="absolute bottom-4 left-4 z-10 max-w-[calc(100%-6rem)] pointer-events-none">
+                <div id="mapLegend" class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2 shadow-sm flex items-center gap-2.5 flex-wrap max-h-24 overflow-y-auto pointer-events-auto">
+                    <!-- Populated dynamically with line color pills -->
+                </div>
+            </div>
+
+            <!-- Bottom-Right Map Zoom & Pan Controls -->
+            <div class="absolute bottom-4 right-4 z-10 flex flex-col gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl p-1.5 shadow-sm">
+                <button onclick="zoomMap(1.28)" title="Zoom In" class="w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                <button onclick="zoomMap(0.78)" title="Zoom Out" class="w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                    <i data-lucide="minus" class="w-4 h-4"></i>
+                </button>
+                <div class="h-px bg-slate-200 mx-1.5"></div>
+                <button onclick="resetZoom()" title="Fit to Screen" class="w-9 h-9 rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                    <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage">Copied to clipboard</span>
+    </div>
+
+    <!-- Custom GitHub Repo / Raw JSON & XML Loader Modal -->
+    <div id="customRepoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+                        <i data-lucide="git-branch" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Load Any Map::Tube Schema</h3>
+                        <p class="text-xs text-slate-500">Fetch directly from GitHub or paste raw JSON / XML</p>
+                    </div>
+                </div>
+                <button onclick="closeCustomRepoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1.5">GitHub File URL (blob or raw.githubusercontent.com)</label>
+                    <div class="flex gap-2">
+                        <input type="url" id="customUrlInput" placeholder="https://github.com/manwar/Map-Tube-Moscow/blob/master/share/moscow-map.xml"
+                            class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono-code text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
+                        <button onclick="loadFromCustomUrl()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shrink-0 cursor-pointer">
+                            Fetch Live
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">Automatically converts <code class="text-slate-600">github.com/.../blob/...</code> URLs into raw GitHub endpoints.</p>
+                </div>
+
+                <div class="relative flex items-center py-1">
+                    <div class="grow border-t border-slate-200"></div>
+                    <span class="shrink mx-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Or Paste Raw Schema</span>
+                    <div class="grow border-t border-slate-200"></div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1.5">Map::Tube JSON or XML Content</label>
+                    <textarea id="customRawTextarea" rows="6" placeholder='{"name":"Custom Metro","lines":{"line":[...]},"stations":{"station":[...]}} or <tube name="...">...</tube>'
+                        class="w-full p-3 bg-slate-900 text-slate-100 border border-slate-700 rounded-xl font-mono-code text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <div class="mt-2.5 flex justify-end">
+                        <button onclick="loadFromPastedSchema()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl cursor-pointer">
+                            Parse & Render Pasted Map
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Architecture & CPAN Documentation Modal -->
+    <div id="infoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">M::T</div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">About Map::Tube Live Explorer</h3>
+                        <p class="text-xs text-slate-500">Direct GitHub Schema Ingestion & Topological Cartography</p>
+                    </div>
+                </div>
+                <button onclick="closeInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed max-h-[70vh] overflow-y-auto">
+                <p>
+                    This interactive web explorer fetches the official <strong class="text-slate-900">Map::Tube</strong> JSON and XML network definitions straight from <strong class="text-slate-900">Mohammad Sajid Anwar's</strong> GitHub repositories (<code class="font-mono-code text-xs bg-slate-100 px-1 rounded">share/*-map.{json,xml}</code>).
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                            <i data-lucide="file-code-2" class="w-4 h-4 text-blue-600"></i> Native JSON & XML Parser
+                        </div>
+                        <p class="text-xs text-slate-500">Parses <code class="font-mono-code">station</code> IDs, multi-line comma lists, <code class="font-mono-code">:order</code> sequence indices, <code class="font-mono-code">link</code> adjacencies, and <code class="font-mono-code">other_link</code> walking interchanges.</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                            <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i> Auto-Schematic Layout
+                        </div>
+                        <p class="text-xs text-slate-500">Since Map::Tube files store pure graph topology without coordinates, a deterministic force-directed + octilinear solver synthesizes the schematic map in real time.</p>
+                    </div>
+                </div>
+                <div class="bg-slate-900 text-slate-200 rounded-xl p-3.5 font-mono-code text-xs">
+                    <div class="text-slate-400 mb-1"># Core Map::Tube API</div>
+                    <div>use Map::Tube::London;</div>
+                    <div>my $tube = Map::Tube::London->new;</div>
+                    <div>my $route = $tube->get_shortest_route('Baker Street', 'Waterloo');</div>
+                    <div>print $route->as_string, "\n";</div>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <a href="https://metacpan.org/author/MANWAR" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+                    <span>View Author Profile (MANWAR) on MetaCPAN</span>
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                </a>
+                <button onclick="closeInfoModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. LIVE GITHUB MAP::TUBE SOURCES (manwar/Map-Tube-*)
+        // =========================================================================
+        const LIVE_SOURCES = {
+            london: {
+                id: 'london',
+                name: 'London Underground',
+                module: 'Map::Tube::London',
+                repo: 'manwar/Map-Tube-London',
+                githubUrl: 'https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json',
+                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-London/master/share/london-map.json',
+                format: 'JSON',
+                flag: '🇬🇧',
+                preferredSamples: [
+                    ['Paddington', 'Bank'],
+                    ['Baker Street', 'Waterloo'],
+                    ['King\'s Cross St. Pancras', 'Victoria']
+                ]
+            },
+            delhi: {
+                id: 'delhi',
+                name: 'Delhi Metro',
+                module: 'Map::Tube::Delhi',
+                repo: 'manwar/Map-Tube-Delhi',
+                githubUrl: 'https://github.com/manwar/Map-Tube-Delhi/blob/master/share/delhi-map.json',
+                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Delhi/master/share/delhi-map.json',
+                format: 'JSON',
+                flag: '🇮🇳',
+                preferredSamples: [
+                    ['New Delhi', 'Hauz Khas'],
+                    ['Kashmere Gate', 'Rajiv Chowk'],
+                    ['Dwarka Sector 21', 'Noida City Centre']
+                ]
+            },
+            kolkatta: {
+                id: 'kolkatta',
+                name: 'Kolkata Metro',
+                module: 'Map::Tube::Kolkatta',
+                repo: 'manwar/Map-Tube-Kolkatta',
+                githubUrl: 'https://github.com/manwar/Map-Tube-Kolkatta/blob/master/share/kolkatta-map.json',
+                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Kolkatta/master/share/kolkatta-map.json',
+                format: 'JSON',
+                flag: '🇮🇳',
+                preferredSamples: [
+                    ['Dakshineswar', 'Kavi Subhash'],
+                    ['Dum Dum', 'Esplanade'],
+                    ['Howrah Maidan', 'Salt Lake Sector V']
+                ]
+            },
+            barcelona: {
+                id: 'barcelona',
+                name: 'Barcelona Metro',
+                module: 'Map::Tube::Barcelona',
+                repo: 'manwar/Map-Tube-Barcelona',
+                githubUrl: 'https://github.com/manwar/Map-Tube-Barcelona/blob/master/share/barcelona-map.xml',
+                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Barcelona/master/share/barcelona-map.xml',
+                format: 'XML',
+                flag: '🇪🇸',
+                preferredSamples: [
+                    ['Sants Estació', 'Sagrada Família'],
+                    ['Catalunya', 'Barceloneta'],
+                    ['Diagonal', 'Espanya']
+                ]
+            },
+            madrid: {
+                id: 'madrid',
+                name: 'Madrid Metro',
+                module: 'Map::Tube::Madrid',
+                repo: 'manwar/Map-Tube-Madrid',
+                githubUrl: 'https://github.com/manwar/Map-Tube-Madrid/blob/master/share/madrid-map.json',
+                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Madrid/master/share/madrid-map.json',
+                format: 'JSON',
+                flag: '🇪🇸',
+                preferredSamples: [
+                    ['Sol', 'Atocha'],
+                    ['Nuevos Ministerios', 'Moncloa'],
+                    ['Plaza de Castilla', 'Príncipe Pío']
+                ]
+            }
+        };
+
+        // Fallback transit color palette when a Map::Tube line omits a color attribute
+        const TRANSIT_PALETTE = [
+            '#E32017', '#0098D4', '#00782A', '#B36305', '#9B0056',
+            '#FF9500', '#7C3AED', '#0D9488', '#2563EB', '#DB2777',
+            '#65A30D', '#D97706', '#4F46E5', '#DC2626', '#059669'
+        ];
+
+        // In-memory cache of parsed & laid-out networks so switching cities is instant
+        const NETWORK_CACHE = {};
+
+        // =========================================================================
+        // 2. APPLICATION STATE
+        // =========================================================================
+        let state = {
+            cityId: 'london',
+            previousCityId: 'london',
+            fromStation: '',
+            toStation: '',
+            activeRoute: null,
+            highlightedLineId: null,
+            selectedPopoverStation: null,
+            layoutMode: 'organic', // 'organic' | 'octilinear'
+            showAllLabels: false,
+            // Pan & Zoom state
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+            isDragging: false,
+            dragStartX: 0,
+            dragStartY: 0
+        };
+
+        // =========================================================================
+        // 3. MAP::TUBE JSON & XML SCHEMA PARSER
+        // =========================================================================
+        function normalizeColor(rawColor, index) {
+            if (!rawColor || typeof rawColor !== 'string') {
+                return TRANSIT_PALETTE[index % TRANSIT_PALETTE.length];
+            }
+            const trimmed = rawColor.trim();
+            if (!trimmed) return TRANSIT_PALETTE[index % TRANSIT_PALETTE.length];
+
+            // Test if browser recognizes CSS color name or hex
+            const s = new Option().style;
+            s.color = trimmed;
+            if (s.color !== '') {
+                // Darken pure yellow slightly so white text badges stay legible
+                if (trimmed.toLowerCase() === 'yellow' || trimmed.toLowerCase() === '#ffff00') {
+                    return '#EAB308';
+                }
+                return trimmed;
+            }
+            return TRANSIT_PALETTE[index % TRANSIT_PALETTE.length];
+        }
+
+        // Parses token lists like "L1:1,L3:5" or "OXC,PIC:2" into [{ id, order }]
+        function parseMapTubeTokenList(rawVal) {
+            if (!rawVal) return [];
+            const items = Array.isArray(rawVal) ? rawVal : String(rawVal).split(',');
+            return items
+                .map(entry => {
+                    if (typeof entry === 'object' && entry !== null) {
+                        const id = String(entry.id || entry.name || '').trim();
+                        const order = entry.index !== undefined ? Number(entry.index) : null;
+                        return id ? { id, order } : null;
+                    }
+                    const str = String(entry).trim();
+                    if (!str) return null;
+                    const parts = str.split(':');
+                    const id = parts[0].trim();
+                    const order = parts.length > 1 && !isNaN(Number(parts[1])) ? Number(parts[1]) : null;
+                    return id ? { id, order } : null;
+                })
+                .filter(Boolean);
+        }
+
+        function parseMapTubeRawContent(rawText, sourceMeta) {
+            const trimmed = rawText.trim();
+            let networkName = sourceMeta.name || 'Map::Tube Network';
+            let rawLines = [];
+            let rawStations = [];
+
+            if (trimmed.startsWith('<')) {
+                // Parse Map::Tube XML schema
+                const parser = new DOMParser();
+                const xmlDoc = parser.parseFromString(trimmed, 'text/xml');
+                const parseErr = xmlDoc.querySelector('parsererror');
+                if (parseErr) {
+                    throw new Error('Invalid Map::Tube XML format: ' + parseErr.textContent.slice(0, 120));
+                }
+
+                const tubeEl = xmlDoc.querySelector('tube');
+                if (tubeEl && tubeEl.getAttribute('name')) {
+                    networkName = tubeEl.getAttribute('name').trim();
+                }
+
+                xmlDoc.querySelectorAll('lines > line, line').forEach(el => {
+                    const id = el.getAttribute('id');
+                    const name = el.getAttribute('name') || id;
+                    const color = el.getAttribute('color');
+                    if (id || name) {
+                        rawLines.push({ id: (id || name).trim(), name: (name || id).trim(), color });
+                    }
+                });
+
+                xmlDoc.querySelectorAll('stations > station, station').forEach(el => {
+                    const id = el.getAttribute('id');
+                    const name = el.getAttribute('name') || id;
+                    const line = el.getAttribute('line') || '';
+                    const link = el.getAttribute('link') || '';
+                    const other_link = el.getAttribute('other_link') || '';
+                    if (id || name) {
+                        rawStations.push({
+                            id: (id || name).trim(),
+                            name: (name || id).trim(),
+                            line,
+                            link,
+                            other_link
+                        });
+                    }
+                });
+            } else {
+                // Parse Map::Tube JSON schema
+                const json = JSON.parse(trimmed);
+                if (json.name) networkName = String(json.name).trim();
+
+                if (json.lines && Array.isArray(json.lines.line)) {
+                    rawLines = json.lines.line;
+                } else if (Array.isArray(json.lines)) {
+                    rawLines = json.lines;
+                } else if (Array.isArray(json.line)) {
+                    rawLines = json.line;
+                }
+
+                if (json.stations && Array.isArray(json.stations.station)) {
+                    rawStations = json.stations.station;
+                } else if (Array.isArray(json.stations)) {
+                    rawStations = json.stations;
+                } else if (Array.isArray(json.station)) {
+                    rawStations = json.station;
+                }
+            }
+
+            if (rawStations.length === 0) {
+                throw new Error('No <station> nodes found in the provided Map::Tube file.');
+            }
+
+            // Build normalized lines dictionary (keyed by both line id and uppercase name)
+            const linesById = {};
+            const lineLookup = {};
+            rawLines.forEach((l, idx) => {
+                const id = String(l.id || l.name || `L${idx + 1}`).trim();
+                const name = String(l.name || id).trim();
+                const color = normalizeColor(l.color, idx);
+                const lineObj = { id, name, color, stationIds: [], stations: [] };
+                linesById[id] = lineObj;
+                lineLookup[id.toLowerCase()] = lineObj;
+                lineLookup[name.toLowerCase()] = lineObj;
+            });
+
+            // Build normalized stations map keyed by station ID
+            const stationsById = {};
+            const stationsByName = {};
+
+            rawStations.forEach((st, idx) => {
+                const id = String(st.id || st.name || `S${idx + 1}`).trim();
+                const name = String(st.name || id).trim();
+                const lineTokens = parseMapTubeTokenList(st.line);
+                const linkTokens = parseMapTubeTokenList(st.link);
+                const otherLinkTokens = parseMapTubeTokenList(st.other_link);
+
+                const resolvedLineIds = [];
+                const lineOrders = {};
+
+                lineTokens.forEach(tok => {
+                    let lineObj = lineLookup[tok.id.toLowerCase()];
+                    if (!lineObj) {
+                        // Implicit line declared on station node
+                        const newIdx = Object.keys(linesById).length;
+                        lineObj = {
+                            id: tok.id,
+                            name: tok.id,
+                            color: normalizeColor(null, newIdx),
+                            stationIds: [],
+                            stations: []
+                        };
+                        linesById[tok.id] = lineObj;
+                        lineLookup[tok.id.toLowerCase()] = lineObj;
+                    }
+                    if (!resolvedLineIds.includes(lineObj.id)) {
+                        resolvedLineIds.push(lineObj.id);
+                    }
+                    if (tok.order !== null) {
+                        lineOrders[lineObj.id] = tok.order;
+                    }
+                });
+
+                const stationNode = {
+                    id,
+                    name,
+                    lineIds: resolvedLineIds,
+                    lineOrders,
+                    links: linkTokens.map(t => t.id),
+                    otherLinks: otherLinkTokens.map(t => t.id),
+                    x: 600,
+                    y: 420,
+                    organicX: 600,
+                    organicY: 420,
+                    octiX: 600,
+                    octiY: 420
+                };
+
+                stationsById[id] = stationNode;
+                // Handle duplicate station names gracefully (e.g. Bank / Monument or multi-level hubs)
+                if (!stationsByName[name]) {
+                    stationsByName[name] = stationNode;
+                } else {
+                    // Merge lines & links into primary station name node for unified routing/display
+                    const existing = stationsByName[name];
+                    stationNode.lineIds.forEach(lid => {
+                        if (!existing.lineIds.includes(lid)) existing.lineIds.push(lid);
+                    });
+                    stationNode.links.forEach(lk => {
+                        if (!existing.links.includes(lk) && lk !== existing.id) existing.links.push(lk);
+                    });
+                    // Alias this station ID to the merged primary node
+                    stationsById[id] = existing;
+                }
+            });
+
+            // Clean up links so every valid link points to a canonical station ID
+            const canonicalStations = Object.values(stationsByName);
+            const adjacencyEdges = [];
+            const seenEdgePairs = new Set();
+
+            canonicalStations.forEach(st => {
+                const cleanLinks = [];
+                st.links.forEach(targetRawId => {
+                    const targetNode = stationsById[targetRawId] || stationsByName[targetRawId];
+                    if (targetNode && targetNode.id !== st.id) {
+                        if (!cleanLinks.includes(targetNode.id)) {
+                            cleanLinks.push(targetNode.id);
+                        }
+                        const pairKey = [st.id, targetNode.id].sort().join('::');
+                        if (!seenEdgePairs.has(pairKey)) {
+                            seenEdgePairs.add(pairKey);
+                            // Find shared lines between st and targetNode
+                            const sharedLineIds = st.lineIds.filter(lid => targetNode.lineIds.includes(lid));
+                            adjacencyEdges.push({
+                                fromId: st.id,
+                                toId: targetNode.id,
+                                lineIds: sharedLineIds.length > 0 ? sharedLineIds : (st.lineIds.length ? [st.lineIds[0]] : [])
+                            });
+                        }
+                    }
+                });
+
+                // Also register other_link (walking interchanges) as transfer edges
+                const cleanOtherLinks = [];
+                st.otherLinks.forEach(targetRawId => {
+                    const targetNode = stationsById[targetRawId] || stationsByName[targetRawId];
+                    if (targetNode && targetNode.id !== st.id && !cleanLinks.includes(targetNode.id)) {
+                        if (!cleanOtherLinks.includes(targetNode.id)) {
+                            cleanOtherLinks.push(targetNode.id);
+                        }
+                        const pairKey = [st.id, targetNode.id].sort().join('::');
+                        if (!seenEdgePairs.has(pairKey)) {
+                            seenEdgePairs.add(pairKey);
+                            adjacencyEdges.push({
+                                fromId: st.id,
+                                toId: targetNode.id,
+                                lineIds: [],
+                                isTransferWalk: true
+                            });
+                        }
+                    }
+                });
+
+                st.links = cleanLinks;
+                st.otherLinks = cleanOtherLinks;
+            });
+
+            // Reconstruct ordered station lists per line for the Explorer & Line Rendering
+            Object.values(linesById).forEach(lineObj => {
+                const members = canonicalStations.filter(st => st.lineIds.includes(lineObj.id));
+                if (members.length === 0) return;
+
+                // If explicit :order numbers exist on stations, sort by them
+                const hasOrders = members.every(m => m.lineOrders[lineObj.id] !== undefined);
+                if (hasOrders) {
+                    members.sort((a, b) => a.lineOrders[lineObj.id] - b.lineOrders[lineObj.id]);
+                } else {
+                    // Traverse connected path along this line from an endpoint
+                    const memberSet = new Set(members.map(m => m.id));
+                    const lineAdj = {};
+                    members.forEach(m => {
+                        lineAdj[m.id] = m.links.filter(lk => memberSet.has(lk));
+                    });
+                    const startNode = members.find(m => lineAdj[m.id].length === 1) || members[0];
+                    const ordered = [];
+                    const visited = new Set();
+                    const dfs = (currId) => {
+                        visited.add(currId);
+                        ordered.push(stationsById[currId]);
+                        (lineAdj[currId] || []).forEach(nxt => {
+                            if (!visited.has(nxt)) dfs(nxt);
+                        });
+                    };
+                    dfs(startNode.id);
+                    members.forEach(m => { if (!visited.has(m.id)) ordered.push(m); });
+                    members.splice(0, members.length, ...ordered);
+                }
+
+                lineObj.stationIds = members.map(m => m.id);
+                lineObj.stations = members.map(m => m.name);
+            });
+
+            const activeLines = Object.values(linesById).filter(l => l.stationIds.length > 0);
+
+            const parsedNetwork = {
+                id: sourceMeta.id,
+                name: networkName,
+                module: sourceMeta.module,
+                repo: sourceMeta.repo,
+                githubUrl: sourceMeta.githubUrl,
+                rawUrl: sourceMeta.rawUrl,
+                format: sourceMeta.format,
+                flag: sourceMeta.flag || '🚇',
+                fetchedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                lines: activeLines,
+                linesById,
+                stationsById,
+                stationsByName,
+                stationList: canonicalStations,
+                edges: adjacencyEdges
+            };
+
+            // Run automatic schematic layout solver to compute (x, y) coordinates
+            computeAutomaticSchematicLayout(parsedNetwork);
+
+            return parsedNetwork;
+        }
+
+        // =========================================================================
+        // 4. AUTOMATIC FORCE-DIRECTED & OCTILINEAR SCHEMATIC LAYOUT ENGINE
+        // =========================================================================
+        function seededRandom(seedStr) {
+            let h = 2166136261 >>> 0;
+            for (let i = 0; i < seedStr.length; i++) {
+                h ^= seedStr.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return function() {
+                h += h << 13; h ^= h >>> 7;
+                h += h << 3;  h ^= h >>> 17;
+                h += h << 5;
+                return (h >>> 0) / 4294967295;
+            };
+        }
+
+        function computeAutomaticSchematicLayout(network) {
+            const nodes = network.stationList;
+            const edges = network.edges;
+            const N = nodes.length;
+            if (N === 0) return;
+
+            const idxById = {};
+            nodes.forEach((n, i) => { idxById[n.id] = i; });
+
+            const rand = seededRandom(network.id + '_' + N);
+
+            // 1. BFS Radial Initialization from highest-degree central hub
+            let hubIdx = 0;
+            let maxScore = -1;
+            nodes.forEach((n, i) => {
+                const score = n.lineIds.length * 3 + n.links.length;
+                if (score > maxScore) {
+                    maxScore = score;
+                    hubIdx = i;
+                }
+            });
+
+            const posX = new Float64Array(N);
+            const posY = new Float64Array(N);
+            const velX = new Float64Array(N);
+            const velY = new Float64Array(N);
+
+            const visited = new Uint8Array(N);
+            const queue = [{ idx: hubIdx, depth: 0, angle: 0, span: Math.PI * 2 }];
+            visited[hubIdx] = 1;
+            posX[hubIdx] = 0;
+            posY[hubIdx] = 0;
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                const currNode = nodes[curr.idx];
+                const neighbors = currNode.links
+                    .map(id => idxById[id])
+                    .filter(i => i !== undefined && !visited[i]);
+
+                neighbors.forEach((nIdx, k) => {
+                    visited[nIdx] = 1;
+                    const frac = neighbors.length === 1 ? 0.5 : (k + 0.5) / neighbors.length;
+                    const theta = curr.angle - curr.span * 0.45 + curr.span * 0.9 * frac + (rand() - 0.5) * 0.15;
+                    const r = (curr.depth + 1) * 42;
+                    posX[nIdx] = Math.cos(theta) * r;
+                    posY[nIdx] = Math.sin(theta) * r;
+                    queue.push({
+                        idx: nIdx,
+                        depth: curr.depth + 1,
+                        angle: theta,
+                        span: Math.max(0.45, curr.span * 0.65)
+                    });
+                });
+            }
+
+            // Place any disconnected components in a neat outer ring
+            nodes.forEach((n, i) => {
+                if (!visited[i]) {
+                    const a = rand() * Math.PI * 2;
+                    posX[i] = Math.cos(a) * 280;
+                    posY[i] = Math.sin(a) * 280;
+                }
+            });
+
+            // 2. Force-Directed Spring Relaxation + Corridor Straightening
+            const edgePairs = edges
+                .map(e => [idxById[e.fromId], idxById[e.toId], e.isTransferWalk ? 1 : 0])
+                .filter(p => p[0] !== undefined && p[1] !== undefined);
+
+            // Build line triplets (prev -> curr -> next) to encourage straight transit corridors
+            const triplets = [];
+            network.lines.forEach(line => {
+                for (let i = 1; i < line.stationIds.length - 1; i++) {
+                    const a = idxById[line.stationIds[i - 1]];
+                    const b = idxById[line.stationIds[i]];
+                    const c = idxById[line.stationIds[i + 1]];
+                    if (a !== undefined && b !== undefined && c !== undefined && a !== c) {
+                        triplets.push([a, b, c]);
+                    }
+                }
+            });
+
+            const iterations = N > 220 ? 150 : 210;
+            const idealLen = N > 200 ? 34 : (N > 100 ? 44 : 62);
+            const repulsionK = idealLen * idealLen * 0.85;
+
+            for (let iter = 0; iter < iterations; iter++) {
+                const temp = 1 - iter / iterations;
+                const stepScale = 0.25 + 0.55 * temp;
+
+                // Repulsion between node pairs
+                for (let i = 0; i < N; i++) {
+                    for (let j = i + 1; j < N; j++) {
+                        let dx = posX[i] - posX[j];
+                        let dy = posY[i] - posY[j];
+                        let d2 = dx * dx + dy * dy;
+                        if (d2 < 0.01) {
+                            dx = (rand() - 0.5) * 0.5;
+                            dy = (rand() - 0.5) * 0.5;
+                            d2 = dx * dx + dy * dy;
+                        }
+                        // Cutoff distance for speed on 270+ node networks
+                        if (d2 > 95000) continue;
+                        const d = Math.sqrt(d2);
+                        const force = repulsionK / d2;
+                        const fx = (dx / d) * force;
+                        const fy = (dy / d) * force;
+                        velX[i] += fx;
+                        velY[i] += fy;
+                        velX[j] -= fx;
+                        velY[j] -= fy;
+                    }
+                }
+
+                // Hooke Spring Attraction along edges
+                for (let e = 0; e < edgePairs.length; e++) {
+                    const [u, v, isWalk] = edgePairs[e];
+                    const dx = posX[v] - posX[u];
+                    const dy = posY[v] - posY[u];
+                    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const targetL = isWalk ? idealLen * 0.65 : idealLen;
+                    const springF = (d - targetL) * 0.14;
+                    const fx = (dx / d) * springF;
+                    const fy = (dy / d) * springF;
+                    velX[u] += fx;
+                    velY[u] += fy;
+                    velX[v] -= fx;
+                    velY[v] -= fy;
+                }
+
+                // Corridor Straightening Force (aligns consecutive stations on the same metro line)
+                for (let t = 0; t < triplets.length; t++) {
+                    const [a, b, c] = triplets[t];
+                    const midX = (posX[a] + posX[c]) * 0.5;
+                    const midY = (posY[a] + posY[c]) * 0.5;
+                    const pull = 0.085;
+                    velX[b] += (midX - posX[b]) * pull;
+                    velY[b] += (midY - posY[b]) * pull;
+                }
+
+                // Gentle center gravity & velocity integration
+                for (let i = 0; i < N; i++) {
+                    velX[i] -= posX[i] * 0.008;
+                    velY[i] -= posY[i] * 0.008;
+
+                    const vMag = Math.sqrt(velX[i] * velX[i] + velY[i] * velY[i]);
+                    const maxDisp = 18 * stepScale;
+                    if (vMag > maxDisp) {
+                        velX[i] = (velX[i] / vMag) * maxDisp;
+                        velY[i] = (velY[i] / vMag) * maxDisp;
+                    }
+                    posX[i] += velX[i];
+                    posY[i] += velY[i];
+                    velX[i] *= 0.45;
+                    velY[i] *= 0.45;
+                }
+            }
+
+            // Normalize Organic coordinates into SVG 1200x840 canvas with generous padding
+            normalizeToCanvas(posX, posY, nodes, 'organicX', 'organicY');
+
+            // 3. Generate Octilinear (Harry Beck 0°/45°/90°/135° angle-snapped) variant
+            const octiX = Float64Array.from(posX);
+            const octiY = Float64Array.from(posY);
+
+            for (let pass = 0; pass < 35; pass++) {
+                for (let e = 0; e < edgePairs.length; e++) {
+                    const [u, v] = edgePairs[e];
+                    const dx = octiX[v] - octiX[u];
+                    const dy = octiY[v] - octiY[u];
+                    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const angle = Math.atan2(dy, dx);
+                    // Snap angle to nearest 45 degrees (PI / 4)
+                    const snappedAngle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+                    const targetDx = Math.cos(snappedAngle) * len;
+                    const targetDy = Math.sin(snappedAngle) * len;
+
+                    const blend = 0.16;
+                    const errX = (targetDx - dx) * blend;
+                    const errY = (targetDy - dy) * blend;
+                    octiX[u] -= errX * 0.5;
+                    octiY[u] -= errY * 0.5;
+                    octiX[v] += errX * 0.5;
+                    octiY[v] += errY * 0.5;
+                }
+            }
+            normalizeToCanvas(octiX, octiY, nodes, 'octiX', 'octiY');
+
+            // Apply current active layout mode
+            applyNodeCoordinatesForMode(network);
+        }
+
+        function normalizeToCanvas(xs, ys, nodes, keyX, keyY) {
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            for (let i = 0; i < nodes.length; i++) {
+                if (xs[i] < minX) minX = xs[i];
+                if (xs[i] > maxX) maxX = xs[i];
+                if (ys[i] < minY) minY = ys[i];
+                if (ys[i] > maxY) maxY = ys[i];
+            }
+            const spanX = (maxX - minX) || 1;
+            const spanY = (maxY - minY) || 1;
+            const padX = 95;
+            const padY = 85;
+            const availW = 1200 - padX * 2;
+            const availH = 840 - padY * 2;
+            const scale = Math.min(availW / spanX, availH / spanY);
+
+            const offsetX = padX + (availW - spanX * scale) * 0.5;
+            const offsetY = padY + (availH - spanY * scale) * 0.5;
+
+            for (let i = 0; i < nodes.length; i++) {
+                nodes[i][keyX] = offsetX + (xs[i] - minX) * scale;
+                nodes[i][keyY] = offsetY + (ys[i] - minY) * scale;
+            }
+        }
+
+        function applyNodeCoordinatesForMode(network) {
+            const useOcti = state.layoutMode === 'octilinear';
+            network.stationList.forEach(n => {
+                n.x = useOcti ? n.octiX : n.organicX;
+                n.y = useOcti ? n.octiY : n.organicY;
+            });
+        }
+
+        // =========================================================================
+        // 5. SHORTEST-PATH GRAPH ROUTER (Dijkstra over Live Map::Tube Edges)
+        // =========================================================================
+        function findShortestMetroRoute(network, startName, endName) {
+            const startNode = network.stationsByName[startName];
+            const endNode = network.stationsByName[endName];
+            if (!startNode || !endNode || startNode.id === endNode.id) return null;
+
+            const minimizeTransfers = document.getElementById('minTransfersToggle')?.checked ?? true;
+            const transferPenaltyCost = minimizeTransfers ? 35 : 2;
+
+            // Build adjacency map from canonical edges
+            const adj = {};
+            network.stationList.forEach(s => { adj[s.id] = []; });
+
+            network.edges.forEach(edge => {
+                const lineCandidates = edge.lineIds.length > 0
+                    ? edge.lineIds.map(lid => network.linesById[lid]).filter(Boolean)
+                    : [{ id: 'walk', name: 'Walking Interchange', color: '#64748B' }];
+
+                lineCandidates.forEach(lineObj => {
+                    adj[edge.fromId].push({ toId: edge.toId, line: lineObj, isWalk: Boolean(edge.isTransferWalk) });
+                    adj[edge.toId].push({ toId: edge.fromId, line: lineObj, isWalk: Boolean(edge.isTransferWalk) });
+                });
+            });
+
+            const dist = {};
+            const prev = {};
+            const pq = [];
+
+            (adj[startNode.id] || []).forEach(edge => {
+                const stateKey = `${edge.toId}|${edge.line.id}`;
+                const cost = 100;
+                if (dist[stateKey] === undefined || cost < dist[stateKey]) {
+                    dist[stateKey] = cost;
+                    prev[stateKey] = { fromId: startNode.id, line: edge.line, prevKey: null };
+                    pq.push({ stationId: edge.toId, line: edge.line, cost, key: stateKey });
+                }
+            });
+
+            let bestEndKey = null;
+            let bestEndCost = Infinity;
+
+            while (pq.length > 0) {
+                pq.sort((a, b) => a.cost - b.cost);
+                const curr = pq.shift();
+                if (curr.cost > dist[curr.key]) continue;
+
+                if (curr.stationId === endNode.id) {
+                    if (curr.cost < bestEndCost) {
+                        bestEndCost = curr.cost;
+                        bestEndKey = curr.key;
+                    }
+                    continue;
+                }
+
+                (adj[curr.stationId] || []).forEach(edge => {
+                    const penalty = (edge.line.id === curr.line.id) ? 0 : transferPenaltyCost;
+                    const nextCost = curr.cost + 100 + penalty;
+                    const nextKey = `${edge.toId}|${edge.line.id}`;
+
+                    if (dist[nextKey] === undefined || nextCost < dist[nextKey]) {
+                        dist[nextKey] = nextCost;
+                        prev[nextKey] = { fromId: curr.stationId, line: edge.line, prevKey: curr.key };
+                        pq.push({ stationId: edge.toId, line: edge.line, cost: nextCost, key: nextKey });
+                    }
+                });
+            }
+
+            if (!bestEndKey) return null;
+
+            const steps = [];
+            let traceKey = bestEndKey;
+            let currId = endNode.id;
+
+            while (traceKey) {
+                const node = prev[traceKey];
+                steps.unshift({
+                    fromNode: network.stationsById[node.fromId],
+                    toNode: network.stationsById[currId],
+                    line: node.line
+                });
+                currId = node.fromId;
+                traceKey = node.prevKey;
+            }
+
+            // Group consecutive stops on the same line into legs
+            const legs = [];
+            steps.forEach(step => {
+                const lastLeg = legs[legs.length - 1];
+                if (lastLeg && lastLeg.line.id === step.line.id) {
+                    lastLeg.nodes.push(step.toNode);
+                    lastLeg.stations.push(step.toNode.name);
+                } else {
+                    legs.push({
+                        line: step.line,
+                        nodes: [step.fromNode, step.toNode],
+                        stations: [step.fromNode.name, step.toNode.name]
+                    });
+                }
+            });
+
+            const allNodes = [steps[0].fromNode, ...steps.map(s => s.toNode)];
+            return {
+                nodes: allNodes,
+                stations: allNodes.map(n => n.name),
+                legs,
+                stopsCount: steps.length,
+                transfersCount: Math.max(0, legs.length - 1),
+                estimatedMinutes: steps.length * 2 + Math.max(0, legs.length - 1) * 4
+            };
+        }
+
+        // =========================================================================
+        // 6. SVG SCHEMATIC MAP RENDERER (Scales to 270+ Station Networks)
+        // =========================================================================
+        function renderMap() {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+
+            const layerGeo = document.getElementById('layer-geo');
+            const layerLines = document.getElementById('layer-lines');
+            const layerRoute = document.getElementById('layer-route');
+            const layerStations = document.getElementById('layer-stations');
+            const layerLabels = document.getElementById('layer-labels');
+
+            layerGeo.innerHTML = '';
+            layerLines.innerHTML = '';
+            layerRoute.innerHTML = '';
+            layerStations.innerHTML = '';
+            layerLabels.innerHTML = '';
+
+            const hasActiveRoute = Boolean(state.activeRoute);
+            const hasLineFilter = Boolean(state.highlightedLineId);
+            const N = network.stationList.length;
+            const isDenseNetwork = N > 120;
+
+            const baseStrokeWidth = isDenseNetwork ? 3.8 : 5.8;
+            const highlightStrokeWidth = isDenseNetwork ? 6.2 : 8.2;
+
+            // 1. Render Edges Grouped by Line with Parallel Corridor Offset
+            network.edges.forEach(edge => {
+                const p1 = network.stationsById[edge.fromId];
+                const p2 = network.stationsById[edge.toId];
+                if (!p1 || !p2) return;
+
+                if (edge.isTransferWalk) {
+                    const walkSeg = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    walkSeg.setAttribute('x1', p1.x);
+                    walkSeg.setAttribute('y1', p1.y);
+                    walkSeg.setAttribute('x2', p2.x);
+                    walkSeg.setAttribute('y2', p2.y);
+                    walkSeg.setAttribute('stroke', '#94A3B8');
+                    walkSeg.setAttribute('stroke-width', '2');
+                    walkSeg.setAttribute('stroke-dasharray', '3 3');
+                    walkSeg.setAttribute('opacity', hasActiveRoute ? '0.2' : '0.65');
+                    layerLines.appendChild(walkSeg);
+                    return;
+                }
+
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = -dy / len;
+                const ny = dx / len;
+                const count = edge.lineIds.length;
+                const spacing = isDenseNetwork ? 2.6 : 4.0;
+
+                edge.lineIds.forEach((lid, idx) => {
+                    const line = network.linesById[lid];
+                    if (!line) return;
+
+                    const offset = count <= 1 ? 0 : (idx - (count - 1) / 2) * spacing;
+                    const seg = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    seg.setAttribute('x1', p1.x + nx * offset);
+                    seg.setAttribute('y1', p1.y + ny * offset);
+                    seg.setAttribute('x2', p2.x + nx * offset);
+                    seg.setAttribute('y2', p2.y + ny * offset);
+                    seg.setAttribute('stroke', line.color);
+                    seg.setAttribute('stroke-width', (hasLineFilter && state.highlightedLineId === line.id) ? highlightStrokeWidth : baseStrokeWidth);
+                    seg.classList.add('map-line');
+
+                    let opacity = 0.9;
+                    if (hasActiveRoute) {
+                        opacity = 0.16;
+                    } else if (hasLineFilter) {
+                        opacity = (state.highlightedLineId === line.id) ? 1 : 0.14;
+                    }
+                    seg.setAttribute('opacity', opacity);
+                    layerLines.appendChild(seg);
+                });
+            });
+
+            // 2. Render Highlighted Active Route Path
+            const routeStationIdSet = new Set();
+            const transferStationIdSet = new Set();
+
+            if (hasActiveRoute) {
+                state.activeRoute.nodes.forEach(n => routeStationIdSet.add(n.id));
+                for (let i = 1; i < state.activeRoute.legs.length; i++) {
+                    transferStationIdSet.add(state.activeRoute.legs[i].nodes[0].id);
+                }
+
+                state.activeRoute.legs.forEach(leg => {
+                    for (let i = 0; i < leg.nodes.length - 1; i++) {
+                        const p1 = leg.nodes[i];
+                        const p2 = leg.nodes[i + 1];
+                        if (!p1 || !p2) continue;
+
+                        const casing = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        casing.setAttribute('x1', p1.x);
+                        casing.setAttribute('y1', p1.y);
+                        casing.setAttribute('x2', p2.x);
+                        casing.setAttribute('y2', p2.y);
+                        casing.setAttribute('stroke', '#FFFFFF');
+                        casing.setAttribute('stroke-width', isDenseNetwork ? '9.5' : '12.5');
+                        casing.setAttribute('stroke-linecap', 'round');
+                        casing.setAttribute('filter', 'url(#routeGlow)');
+                        layerRoute.appendChild(casing);
+
+                        const core = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        core.setAttribute('x1', p1.x);
+                        core.setAttribute('y1', p1.y);
+                        core.setAttribute('x2', p2.x);
+                        core.setAttribute('y2', p2.y);
+                        core.setAttribute('stroke', leg.line.color);
+                        core.setAttribute('stroke-width', isDenseNetwork ? '5.8' : '7.8');
+                        core.setAttribute('stroke-linecap', 'round');
+                        layerRoute.appendChild(core);
+
+                        const flow = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        flow.setAttribute('x1', p1.x);
+                        flow.setAttribute('y1', p1.y);
+                        flow.setAttribute('x2', p2.x);
+                        flow.setAttribute('y2', p2.y);
+                        flow.setAttribute('stroke', '#FFFFFF');
+                        flow.setAttribute('stroke-width', '1.8');
+                        flow.setAttribute('stroke-linecap', 'round');
+                        flow.setAttribute('opacity', '0.8');
+                        flow.classList.add('route-flow-overlay');
+                        layerRoute.appendChild(flow);
+                    }
+                });
+            }
+
+            // 3. Render Station Nodes & Smart LOD Labels
+            const showDetailedLabels = state.showAllLabels || state.zoom >= 1.45 || !isDenseNetwork;
+
+            network.stationList.forEach(station => {
+                const isInterchange = station.lineIds.length > 1 || station.otherLinks.length > 0;
+                const isTerminal = station.links.length === 1;
+                const isOrigin = state.fromStation === station.name;
+                const isDest = state.toStation === station.name;
+                const isOnRoute = routeStationIdSet.has(station.id);
+                const isTransfer = transferStationIdSet.has(station.id);
+                const isOnHighlightedLine = hasLineFilter && station.lineIds.includes(state.highlightedLineId);
+
+                let nodeOpacity = 1;
+                if (hasActiveRoute && !isOnRoute && !isOrigin && !isDest) {
+                    nodeOpacity = 0.22;
+                } else if (hasLineFilter && !isOnHighlightedLine) {
+                    nodeOpacity = 0.18;
+                }
+
+                const nodeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                nodeGroup.classList.add('station-node');
+                nodeGroup.setAttribute('opacity', nodeOpacity);
+                nodeGroup.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openStationPopover(station, e);
+                });
+
+                if (isOrigin || isDest || isTransfer) {
+                    const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    pulse.setAttribute('cx', station.x);
+                    pulse.setAttribute('cy', station.y);
+                    pulse.setAttribute('r', isOrigin || isDest ? '9.5' : '7.5');
+                    pulse.setAttribute('fill', isOrigin ? '#10B981' : (isDest ? '#F43F5E' : '#3B82F6'));
+                    pulse.classList.add('pulse-marker');
+                    nodeGroup.appendChild(pulse);
+                }
+
+                const baseR = isDenseNetwork ? 3.1 : 4.5;
+                const hubR = isDenseNetwork ? 4.8 : 6.5;
+                const radius = (isOrigin || isDest) ? (hubR + 2) : (isInterchange ? hubR : baseR);
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', station.x);
+                circle.setAttribute('cy', station.y);
+                circle.setAttribute('r', radius);
+                if (isInterchange || isOrigin || isDest || isOnRoute) {
+                    circle.setAttribute('filter', 'url(#nodeShadow)');
+                }
+
+                const primaryLineColor = network.linesById[station.lineIds[0]]?.color || '#334155';
+
+                if (isOrigin) {
+                    circle.setAttribute('fill', '#10B981');
+                    circle.setAttribute('stroke', '#FFFFFF');
+                    circle.setAttribute('stroke-width', '2.5');
+                } else if (isDest) {
+                    circle.setAttribute('fill', '#F43F5E');
+                    circle.setAttribute('stroke', '#FFFFFF');
+                    circle.setAttribute('stroke-width', '2.5');
+                } else if (isInterchange) {
+                    circle.setAttribute('fill', '#FFFFFF');
+                    circle.setAttribute('stroke', '#0F172A');
+                    circle.setAttribute('stroke-width', isDenseNetwork ? '2.1' : '2.6');
+                } else {
+                    circle.setAttribute('fill', '#FFFFFF');
+                    circle.setAttribute('stroke', primaryLineColor);
+                    circle.setAttribute('stroke-width', isDenseNetwork ? '1.8' : '2.3');
+                }
+                nodeGroup.appendChild(circle);
+                layerStations.appendChild(nodeGroup);
+
+                // Determine whether to display label for this node
+                const shouldShowLabel =
+                    isOrigin ||
+                    isDest ||
+                    isOnRoute ||
+                    isOnHighlightedLine ||
+                    showDetailedLabels ||
+                    (isInterchange && station.lineIds.length >= 2) ||
+                    isTerminal;
+
+                if (shouldShowLabel) {
+                    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    label.setAttribute('x', station.x);
+                    label.setAttribute('y', station.y - (radius + 4));
+                    label.setAttribute('text-anchor', 'middle');
+                    const fontSize = (isOrigin || isDest) ? 11 : (isDenseNetwork ? 8.5 : 10.5);
+                    label.setAttribute('font-size', fontSize);
+                    label.setAttribute('font-weight', (isOrigin || isDest || isOnRoute || isInterchange) ? '700' : '500');
+                    label.setAttribute('fill', (isOrigin || isDest || isOnRoute) ? '#0F172A' : '#334155');
+                    label.setAttribute('stroke', '#F8FAFC');
+                    label.setAttribute('stroke-width', '3');
+                    label.setAttribute('paint-order', 'stroke');
+                    label.setAttribute('opacity', nodeOpacity);
+                    label.classList.add('station-label');
+                    label.textContent = station.name;
+                    layerLabels.appendChild(label);
+                }
+            });
+        }
+
+        // =========================================================================
+        // 7. LIVE GITHUB DATA FETCHER & UI SYNC
+        // =========================================================================
+        function handleCitySelectChange(val) {
+            if (val === 'custom') {
+                document.getElementById('citySelector').value = state.cityId;
+                openCustomRepoModal();
+                return;
+            }
+            loadNetwork(val, false);
+        }
+
+        async function loadNetwork(cityId, forceRefresh = false) {
+            const sourceMeta = LIVE_SOURCES[cityId];
+            if (!sourceMeta) return;
+
+            state.cityId = cityId;
+            state.previousCityId = cityId;
+            state.fromStation = '';
+            state.toStation = '';
+            state.activeRoute = null;
+            state.highlightedLineId = null;
+            closeStationPopover();
+
+            // Update header & badges immediately
+            document.getElementById('citySelector').value = cityId;
+            document.getElementById('cityFlag').textContent = sourceMeta.flag;
+            document.getElementById('mapNetworkTitle').textContent = sourceMeta.name;
+            document.getElementById('mapPluginBadge').textContent = sourceMeta.format;
+            document.getElementById('routeBadgeModule').textContent = sourceMeta.module;
+            document.getElementById('metacpanLink').href = `https://metacpan.org/pod/${sourceMeta.module}`;
+            document.getElementById('liveRepoLabel').textContent = sourceMeta.repo;
+            document.getElementById('liveGithubLink').href = sourceMeta.githubUrl;
+            document.getElementById('mobileGithubBadge').href = sourceMeta.githubUrl;
+
+            document.getElementById('fromInput').value = '';
+            document.getElementById('toInput').value = '';
+            document.getElementById('routeEmptyState').classList.remove('hidden');
+            document.getElementById('routeItinerary').classList.add('hidden');
+            document.getElementById('activeLineBanner').classList.add('hidden');
+            document.getElementById('mapErrorOverlay').classList.add('hidden');
+
+            if (!forceRefresh && NETWORK_CACHE[cityId]) {
+                applyLoadedNetworkToUI(NETWORK_CACHE[cityId], sourceMeta);
+                return;
+            }
+
+            // Show live fetching spinner
+            const loadingOverlay = document.getElementById('mapLoadingOverlay');
+            document.getElementById('loadingTitle').textContent = `Fetching Live ${sourceMeta.module} Data...`;
+            document.getElementById('loadingSubtitle').textContent = sourceMeta.rawUrl;
+            loadingOverlay.classList.remove('hidden');
+
+            try {
+                const fetchUrl = forceRefresh
+                    ? `${sourceMeta.rawUrl}${sourceMeta.rawUrl.includes('?') ? '&' : '?'}t=${Date.now()}`
+                    : sourceMeta.rawUrl;
+
+                const response = await fetch(fetchUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} ${response.statusText}`);
+                }
+                const rawText = await response.text();
+                const parsed = parseMapTubeRawContent(rawText, sourceMeta);
+                NETWORK_CACHE[cityId] = parsed;
+
+                loadingOverlay.classList.add('hidden');
+                applyLoadedNetworkToUI(parsed, sourceMeta);
+                showToast(`Loaded ${parsed.stationList.length} stations from ${sourceMeta.repo}`);
+            } catch (err) {
+                console.error('Map::Tube live fetch failed:', err);
+                loadingOverlay.classList.add('hidden');
+                document.getElementById('errorDetailText').textContent =
+                    `Failed to fetch ${sourceMeta.rawUrl} (${err.message}). Check your connection or paste the raw Map::Tube JSON/XML directly.`;
+                document.getElementById('mapErrorOverlay').classList.remove('hidden');
+            }
+        }
+
+        function refreshCurrentNetwork() {
+            loadNetwork(state.cityId, true);
+        }
+
+        function applyLoadedNetworkToUI(network, sourceMeta) {
+            applyNodeCoordinatesForMode(network);
+
+            document.getElementById('mapNetworkTitle').textContent = network.name;
+            document.getElementById('mapNetworkMeta').textContent =
+                `${network.lines.length} Lines • ${network.stationList.length} Stations • ${network.edges.length} Graph Links`;
+            document.getElementById('stationCountHint').textContent = `${network.stationList.length} stations`;
+            document.getElementById('liveTimestamp').textContent = `• Synced ${network.fetchedAt}`;
+
+            // Populate datalist for station search
+            const datalist = document.getElementById('stationsList');
+            datalist.innerHTML = network.stationList
+                .map(s => s.name)
+                .sort((a, b) => a.localeCompare(b))
+                .map(name => `<option value="${name.replace(/"/g, '&quot;')}">`)
+                .join('');
+
+            // Build Sample Quick Routes (verify stations exist in live graph, else pick dynamic hubs)
+            const validSamples = [];
+            (sourceMeta.preferredSamples || []).forEach(([a, b]) => {
+                if (network.stationsByName[a] && network.stationsByName[b]) {
+                    validSamples.push([a, b]);
+                }
+            });
+            if (validSamples.length < 2 && network.stationList.length >= 4) {
+                const sortedByHub = [...network.stationList].sort((a, b) => b.lineIds.length - a.lineIds.length);
+                validSamples.push([sortedByHub[0].name, sortedByHub[Math.min(3, sortedByHub.length - 1)].name]);
+                if (sortedByHub.length > 6) {
+                    validSamples.push([sortedByHub[1].name, sortedByHub[Math.min(6, sortedByHub.length - 1)].name]);
+                }
+            }
+
+            const sampleContainer = document.getElementById('sampleRoutesContainer');
+            sampleContainer.innerHTML = `<span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-0.5">Try:</span>` +
+                validSamples.slice(0, 3).map(([a, b]) => `
+                    <button onclick="applySampleRoute('${a.replace(/'/g, "\\'")}', '${b.replace(/'/g, "\\'")}')" 
+                        class="text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200/80 transition-colors cursor-pointer">
+                        ${a} → ${b}
+                    </button>
+                `).join('');
+
+            // Render Interactive Line Legend
+            const legend = document.getElementById('mapLegend');
+            legend.innerHTML = network.lines.map(line => `
+                <button onclick="toggleLineHighlight('${line.id.replace(/'/g, "\\'")}')" 
+                    class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 hover:text-slate-950 px-1.5 py-0.5 rounded-md hover:bg-slate-100 transition-colors cursor-pointer">
+                    <span class="w-3 h-1.5 rounded-full shrink-0" style="background-color: ${line.color};"></span>
+                    <span>${line.name}</span>
+                </button>
+            `).join('');
+
+            renderLinesExplorer();
+            updatePerlCodeSnippet();
+            renderSchemaInspector();
+            resetZoom();
+            renderMap();
+        }
+
+        function handleStationInput(type, value) {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            const q = value.trim().toLowerCase();
+            const matched = network.stationList.find(s => s.name.toLowerCase() === q);
+
+            if (type === 'from') {
+                state.fromStation = matched ? matched.name : '';
+            } else {
+                state.toStation = matched ? matched.name : '';
+            }
+            updatePerlCodeSnippet();
+            if (state.fromStation && state.toStation) {
+                calculateRoute();
+            } else {
+                state.activeRoute = null;
+                renderMap();
+            }
+        }
+
+        function clearInput(type) {
+            if (type === 'from') {
+                state.fromStation = '';
+                document.getElementById('fromInput').value = '';
+            } else {
+                state.toStation = '';
+                document.getElementById('toInput').value = '';
+            }
+            state.activeRoute = null;
+            document.getElementById('routeEmptyState').classList.remove('hidden');
+            document.getElementById('routeItinerary').classList.add('hidden');
+            updatePerlCodeSnippet();
+            renderMap();
+        }
+
+        function swapStations() {
+            const temp = state.fromStation;
+            state.fromStation = state.toStation;
+            state.toStation = temp;
+            document.getElementById('fromInput').value = state.fromStation;
+            document.getElementById('toInput').value = state.toStation;
+            updatePerlCodeSnippet();
+            if (state.fromStation && state.toStation) {
+                calculateRoute();
+            } else {
+                renderMap();
+            }
+        }
+
+        function applySampleRoute(from, to) {
+            state.fromStation = from;
+            state.toStation = to;
+            state.highlightedLineId = null;
+            document.getElementById('activeLineBanner').classList.add('hidden');
+            document.getElementById('fromInput').value = from;
+            document.getElementById('toInput').value = to;
+            calculateRoute();
+        }
+
+        function calculateRoute() {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+
+            // Allow partial/case-insensitive resolution if user typed without selecting datalist
+            if (!state.fromStation) {
+                const rawFrom = document.getElementById('fromInput').value.trim().toLowerCase();
+                const m = network.stationList.find(s => s.name.toLowerCase() === rawFrom);
+                if (m) state.fromStation = m.name;
+            }
+            if (!state.toStation) {
+                const rawTo = document.getElementById('toInput').value.trim().toLowerCase();
+                const m = network.stationList.find(s => s.name.toLowerCase() === rawTo);
+                if (m) state.toStation = m.name;
+            }
+
+            if (!state.fromStation || !state.toStation) {
+                showToast('Please select both an origin and destination station.');
+                return;
+            }
+            if (state.fromStation === state.toStation) {
+                showToast('Origin and destination stations must be different.');
+                return;
+            }
+
+            const route = findShortestMetroRoute(network, state.fromStation, state.toStation);
+            if (!route) {
+                showToast('No valid path found between those stations.');
+                return;
+            }
+
+            state.activeRoute = route;
+            state.highlightedLineId = null;
+            document.getElementById('activeLineBanner').classList.add('hidden');
+
+            // Populate Metrics
+            document.getElementById('metricStops').textContent = route.stopsCount;
+            document.getElementById('metricTransfers').textContent = route.transfersCount;
+            document.getElementById('metricTime').textContent = `${route.estimatedMinutes}m`;
+
+            // Render Step-by-Step Timeline
+            const stepsContainer = document.getElementById('itinerarySteps');
+            stepsContainer.innerHTML = route.legs.map((leg, legIdx) => {
+                const isLastLeg = legIdx === route.legs.length - 1;
+                const intermediateStops = leg.stations.slice(1, -1);
+
+                return `
+                    <div class="relative pl-6 ${!isLastLeg ? 'pb-5' : ''}">
+                        <!-- Vertical Line Track -->
+                        <div class="absolute left-[7px] top-2.5 bottom-0 w-1 rounded-full" style="background-color: ${leg.line.color};"></div>
+                        
+                        <!-- Leg Start Station Dot -->
+                        <div class="absolute left-0 top-1 w-4 h-4 rounded-full bg-white border-4 shadow-2xs" style="border-color: ${leg.line.color};"></div>
+
+                        <!-- Board Station & Line Badge -->
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-xs font-extrabold text-slate-900">${leg.stations[0]}</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white shadow-2xs" style="background-color: ${leg.line.color};">
+                                ${leg.line.name}
+                            </span>
+                        </div>
+
+                        <!-- Intermediate Stops List -->
+                        <div class="mt-1.5 space-y-1">
+                            ${intermediateStops.length > 0 ? `
+                                <div class="text-[11px] text-slate-500 font-medium">
+                                    ${intermediateStops.length} intermediate stop${intermediateStops.length > 1 ? 's' : ''}: 
+                                    <span class="text-slate-600">${intermediateStops.join(' → ')}</span>
+                                </div>
+                            ` : `
+                                <div class="text-[11px] text-slate-400 italic">Direct (1 stop)</div>
+                            `}
+                        </div>
+
+                        <!-- Transfer Alert or Final Destination -->
+                        ${!isLastLeg ? `
+                            <div class="mt-3 pt-2 border-t border-dashed border-slate-200 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+                                <i data-lucide="repeat" class="w-3.5 h-3.5 text-amber-600"></i>
+                                <span>Change at <strong>${leg.stations[leg.stations.length - 1]}</strong></span>
+                            </div>
+                        ` : `
+                            <div class="mt-3 pt-2 border-t border-slate-100 flex items-center gap-2">
+                                <span class="w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-white shadow-2xs inline-block"></span>
+                                <span class="text-xs font-extrabold text-slate-900">${leg.stations[leg.stations.length - 1]}</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">Arrive</span>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('routeEmptyState').classList.add('hidden');
+            document.getElementById('routeItinerary').classList.remove('hidden');
+
+            // Ensure Route tab is visible
+            switchTab('route');
+            updatePerlCodeSnippet();
+            renderMap();
+            lucide.createIcons();
+        }
+
+        function clearRoute() {
+            state.fromStation = '';
+            state.toStation = '';
+            state.activeRoute = null;
+            document.getElementById('fromInput').value = '';
+            document.getElementById('toInput').value = '';
+            document.getElementById('routeEmptyState').classList.remove('hidden');
+            document.getElementById('routeItinerary').classList.add('hidden');
+            updatePerlCodeSnippet();
+            renderMap();
+        }
+
+        function resetAll() {
+            clearRoute();
+            clearLineHighlight();
+            resetZoom();
+        }
+
+        // =========================================================================
+        // 8. LINES & STATIONS EXPLORER
+        // =========================================================================
+        function renderLinesExplorer(filterText = '') {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            const container = document.getElementById('linesExplorerList');
+            const q = filterText.trim().toLowerCase();
+
+            const filteredLines = network.lines.filter(line => {
+                if (!q) return true;
+                return line.name.toLowerCase().includes(q) ||
+                       line.stations.some(s => s.toLowerCase().includes(q));
+            });
+
+            if (filteredLines.length === 0) {
+                container.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">No matching lines or stations found.</div>`;
+                return;
+            }
+
+            container.innerHTML = filteredLines.map(line => {
+                const matchingStations = q
+                    ? line.stations.filter(s => s.toLowerCase().includes(q) || line.name.toLowerCase().includes(q))
+                    : line.stations;
+
+                return `
+                    <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+                        <div class="px-3.5 py-2.5 flex items-center justify-between bg-slate-50/70 border-b border-slate-100">
+                            <button onclick="toggleLineHighlight('${line.id.replace(/'/g, "\\'")}')" class="flex items-center gap-2 text-left group cursor-pointer">
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs" style="background-color: ${line.color};"></span>
+                                <span class="text-xs font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">${line.name}</span>
+                            </button>
+                            <span class="text-[11px] font-semibold text-slate-500 bg-white px-2 py-0.5 rounded-md border border-slate-200/80">
+                                ${line.stations.length} stops
+                            </span>
+                        </div>
+                        <div class="p-2.5 flex flex-wrap gap-1.5">
+                            ${matchingStations.map(st => {
+                                const stNode = network.stationsByName[st];
+                                const isInterchange = stNode ? (stNode.lineIds.length > 1 || stNode.otherLinks.length > 0) : false;
+                                return `
+                                    <button onclick="quickSelectFromExplorer('${st.replace(/'/g, "\\'")}')"
+                                        class="text-[11px] font-medium px-2 py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1
+                                        ${isInterchange ? 'bg-slate-900 text-white border-slate-900 hover:bg-blue-600 hover:border-blue-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                                        <span>${st}</span>
+                                        ${isInterchange ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400" title="Interchange"></span>' : ''}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterExplorer(val) {
+            renderLinesExplorer(val);
+        }
+
+        function quickSelectFromExplorer(stationName) {
+            if (!state.fromStation) {
+                state.fromStation = stationName;
+                document.getElementById('fromInput').value = stationName;
+                showToast(`Origin set to ${stationName}`);
+            } else if (!state.toStation && state.fromStation !== stationName) {
+                state.toStation = stationName;
+                document.getElementById('toInput').value = stationName;
+                calculateRoute();
+                return;
+            } else {
+                state.fromStation = stationName;
+                state.toStation = '';
+                state.activeRoute = null;
+                document.getElementById('fromInput').value = stationName;
+                document.getElementById('toInput').value = '';
+                showToast(`Origin updated to ${stationName}`);
+            }
+            updatePerlCodeSnippet();
+            renderMap();
+        }
+
+        function toggleLineHighlight(lineId) {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            if (state.highlightedLineId === lineId) {
+                clearLineHighlight();
+                return;
+            }
+            state.highlightedLineId = lineId;
+            state.activeRoute = null;
+
+            const line = network.linesById[lineId];
+            if (line) {
+                const banner = document.getElementById('activeLineBanner');
+                document.getElementById('activeLineDot').style.backgroundColor = line.color;
+                document.getElementById('activeLineName').textContent = `${line.name} (${line.stations.length} stations)`;
+                banner.classList.remove('hidden');
+                banner.classList.add('flex');
+            }
+            renderMap();
+        }
+
+        function clearLineHighlight() {
+            state.highlightedLineId = null;
+            const banner = document.getElementById('activeLineBanner');
+            banner.classList.add('hidden');
+            banner.classList.remove('flex');
+            renderMap();
+        }
+
+        // =========================================================================
+        // 9. LIVE PERL / CPAN CODE & SCHEMA INSPECTOR
+        // =========================================================================
+        function switchCodeSubTab(sub) {
+            const perlBtn = document.getElementById('subtab-perl');
+            const schemaBtn = document.getElementById('subtab-schema');
+            const perlBox = document.getElementById('perlCodeContainer');
+            const schemaBox = document.getElementById('schemaInspectorContainer');
+
+            if (sub === 'perl') {
+                perlBtn.classList.add('bg-slate-800', 'text-white');
+                perlBtn.classList.remove('text-slate-400');
+                schemaBtn.classList.remove('bg-slate-800', 'text-white');
+                schemaBtn.classList.add('text-slate-400');
+                perlBox.classList.remove('hidden');
+                schemaBox.classList.add('hidden');
+            } else {
+                schemaBtn.classList.add('bg-slate-800', 'text-white');
+                schemaBtn.classList.remove('text-slate-400');
+                perlBtn.classList.remove('bg-slate-800', 'text-white');
+                perlBtn.classList.add('text-slate-400');
+                schemaBox.classList.remove('hidden');
+                perlBox.classList.add('hidden');
+            }
+        }
+
+        function renderSchemaInspector() {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            const box = document.getElementById('schemaInspectorContainer');
+            const interchanges = network.stationList.filter(s => s.lineIds.length > 1);
+            const topHubs = [...interchanges]
+                .sort((a, b) => b.lineIds.length - a.lineIds.length)
+                .slice(0, 6);
+
+            box.innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                    <div class="text-slate-400 text-[11px] uppercase font-bold">Live Source Endpoint</div>
+                    <div class="text-emerald-400 break-all text-[11px]">${network.rawUrl}</div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-base font-bold text-white">${network.stationList.length}</div>
+                        <div class="text-[10px] text-slate-400">Stations</div>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-base font-bold text-white">${network.lines.length}</div>
+                        <div class="text-[10px] text-slate-400">Lines</div>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-base font-bold text-white">${interchanges.length}</div>
+                        <div class="text-[10px] text-slate-400">Interchanges</div>
+                    </div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="text-slate-400 text-[11px] uppercase font-bold">Major Interchange Hubs</div>
+                    ${topHubs.map(h => `
+                        <div class="flex items-center justify-between text-[11px] border-b border-slate-900 pb-1 last:border-0 last:pb-0">
+                            <span class="text-slate-200 font-semibold">${h.name}</span>
+                            <span class="text-blue-400">${h.lineIds.length} lines</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function updatePerlCodeSnippet() {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            const defaultFrom = network.stationList[0]?.name || 'Station A';
+            const defaultTo = network.stationList[Math.min(5, network.stationList.length - 1)]?.name || 'Station B';
+            const from = state.fromStation || defaultFrom;
+            const to = state.toStation || defaultTo;
+
+            document.getElementById('cpanInstallCmd').textContent = `cpanm ${network.module}`;
+
+            const code = `#!/usr/bin/env perl
+use strict;
+use warnings;
+use ${network.module};
+
+# Instantiate the ${network.name} graph network
+# Schema source: ${network.rawUrl}
+my $metro = ${network.module}->new;
+
+my $origin      = '${from.replace(/'/g, "\\'")}';
+my $destination = '${to.replace(/'/g, "\\'")}';
+
+# Compute shortest path via Map::Tube graph engine
+my $route = $metro->get_shortest_route($origin, $destination);
+
+print "Route: ", $route->as_string, "\\n";
+print "Stops: ", scalar(@{$route->nodes}) - 1, "\\n";
+
+# Inspect each node & connecting line
+foreach my $node (@{$route->nodes}) {
+    my @lines = map { $_->name } @{$node->line};
+    printf "  - %-26s [%s]\\n", $node->name, join(', ', @lines);
+}`;
+            document.getElementById('perlCodeBlock').textContent = code;
+        }
+
+        function copyPerlCode() {
+            const code = document.getElementById('perlCodeBlock').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Perl snippet copied to clipboard!');
+        }
+
+        // =========================================================================
+        // 10. STATION POPOVER, LAYOUT TOGGLES, CUSTOM REPO LOADER & PAN/ZOOM
+        // =========================================================================
+        function openStationPopover(station, event) {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            state.selectedPopoverStation = station.name;
+
+            document.getElementById('popoverStationName').textContent = station.name;
+            document.getElementById('popoverStationId').textContent = station.id;
+
+            const lines = station.lineIds.map(lid => network.linesById[lid]).filter(Boolean);
+            document.getElementById('popoverLines').innerHTML = lines.map(l => `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold text-white" style="background-color: ${l.color};">
+                    ${l.name}
+                </span>
+            `).join('');
+
+            const neighborNames = station.links
+                .map(id => network.stationsById[id]?.name)
+                .filter(Boolean);
+            document.getElementById('popoverNeighbors').innerHTML = neighborNames.length > 0
+                ? `<span class="font-semibold text-slate-600">Connected:</span> ${neighborNames.join(', ')}`
+                : '';
+
+            const popover = document.getElementById('stationPopover');
+            const viewport = document.getElementById('mapViewport').getBoundingClientRect();
+            let left = event.clientX - viewport.left + 12;
+            let top = event.clientY - viewport.top - 20;
+
+            if (left + 295 > viewport.width) left = viewport.width - 305;
+            if (top + 185 > viewport.height) top = viewport.height - 195;
+            if (left < 12) left = 12;
+            if (top < 12) top = 12;
+
+            popover.style.left = `${left}px`;
+            popover.style.top = `${top}px`;
+            popover.classList.remove('hidden');
+        }
+
+        function closeStationPopover() {
+            const popover = document.getElementById('stationPopover');
+            if (popover) {
+                popover.classList.add('hidden');
+            }
+            state.selectedPopoverStation = null;
+        }
+
+        function setStationFromPopover(type) {
+            const stationName = state.selectedPopoverStation;
+            if (!stationName) return;
+
+            if (type === 'from') {
+                state.fromStation = stationName;
+                document.getElementById('fromInput').value = stationName;
+            } else {
+                state.toStation = stationName;
+                document.getElementById('toInput').value = stationName;
+            }
+
+            closeStationPopover();
+            updatePerlCodeSnippet();
+
+            if (state.fromStation && state.toStation) {
+                calculateRoute();
+            } else {
+                renderMap();
+                showToast(`${type === 'from' ? 'Origin' : 'Destination'} set to ${stationName}`);
+            }
+        }
+
+        function toggleLayoutMode() {
+            const network = NETWORK_CACHE[state.cityId];
+            if (!network) return;
+            state.layoutMode = state.layoutMode === 'organic' ? 'octilinear' : 'organic';
+            document.getElementById('layoutModeText').textContent =
+                state.layoutMode === 'organic' ? 'Organic Graph' : 'Beck Octilinear';
+            applyNodeCoordinatesForMode(network);
+            renderMap();
+        }
+
+        function toggleAllLabels() {
+            state.showAllLabels = !state.showAllLabels;
+            const btn = document.getElementById('toggleLabelsBtn');
+            const txt = document.getElementById('toggleLabelsText');
+            if (state.showAllLabels) {
+                btn.classList.add('bg-blue-50', 'text-blue-700');
+                txt.textContent = 'All Labels';
+            } else {
+                btn.classList.remove('bg-blue-50', 'text-blue-700');
+                txt.textContent = 'Hub Labels';
+            }
+            renderMap();
+        }
+
+        // Custom GitHub URL / Raw Schema Modal Handlers
+        function openCustomRepoModal() {
+            document.getElementById('customRepoModal').classList.remove('hidden');
+        }
+
+        function closeCustomRepoModal() {
+            document.getElementById('customRepoModal').classList.add('hidden');
+        }
+
+        function convertGithubBlobToRaw(url) {
+            const trimmed = url.trim();
+            // Convert https://github.com/user/repo/blob/branch/path -> https://raw.githubusercontent.com/user/repo/branch/path
+            const match = trimmed.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/(.+)$/i);
+            if (match) {
+                return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}`;
+            }
+            return trimmed;
+        }
+
+        async function loadFromCustomUrl() {
+            const inputUrl = document.getElementById('customUrlInput').value.trim();
+            if (!inputUrl) {
+                showToast('Please enter a GitHub URL first.');
+                return;
+            }
+            const rawUrl = convertGithubBlobToRaw(inputUrl);
+            const isXml = rawUrl.toLowerCase().endsWith('.xml');
+
+            // Extract repo & module guess from URL
+            const repoMatch = rawUrl.match(/raw\.githubusercontent\.com\/([^\/]+\/[^\/]+)/i);
+            const repoSlug = repoMatch ? repoMatch[1] : 'custom/Map-Tube';
+            const repoNamePart = repoSlug.split('/')[1] || 'Map-Tube-Custom';
+            const moduleGuess = repoNamePart.replace(/-/g, '::');
+
+            LIVE_SOURCES.custom = {
+                id: 'custom',
+                name: moduleGuess,
+                module: moduleGuess,
+                repo: repoSlug,
+                githubUrl: inputUrl,
+                rawUrl: rawUrl,
+                format: isXml ? 'XML' : 'JSON',
+                flag: '🌐',
+                preferredSamples: []
+            };
+
+            // Add or update custom option in dropdown
+            const sel = document.getElementById('citySelector');
+            let opt = sel.querySelector('option[value="custom"]');
+            if (opt) {
+                opt.textContent = `${moduleGuess} (Custom Live URL)`;
+            }
+
+            closeCustomRepoModal();
+            await loadNetwork('custom', true);
+        }
+
+        function loadFromPastedSchema() {
+            const rawText = document.getElementById('customRawTextarea').value.trim();
+            if (!rawText) {
+                showToast('Please paste Map::Tube JSON or XML content.');
+                return;
+            }
+            const isXml = rawText.startsWith('<');
+            const sourceMeta = {
+                id: 'custom',
+                name: 'Custom Map::Tube Schema',
+                module: 'Map::Tube::Custom',
+                repo: 'local/pasted-schema',
+                githubUrl: 'https://metacpan.org/pod/Map::Tube',
+                rawUrl: 'local://pasted-schema',
+                format: isXml ? 'XML' : 'JSON',
+                flag: '📋',
+                preferredSamples: []
+            };
+
+            try {
+                const parsed = parseMapTubeRawContent(rawText, sourceMeta);
+                LIVE_SOURCES.custom = sourceMeta;
+                NETWORK_CACHE.custom = parsed;
+                state.cityId = 'custom';
+
+                const sel = document.getElementById('citySelector');
+                const opt = sel.querySelector('option[value="custom"]');
+                if (opt) opt.textContent = `${parsed.name} (Pasted Schema)`;
+                sel.value = 'custom';
+
+                closeCustomRepoModal();
+                document.getElementById('mapErrorOverlay').classList.add('hidden');
+                applyLoadedNetworkToUI(parsed, sourceMeta);
+                showToast(`Parsed ${parsed.stationList.length} stations successfully!`);
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        // SVG Pan & Zoom Handlers
+        function applyMapTransform() {
+            const g = document.getElementById('mapTransformGroup');
+            g.setAttribute('transform', `translate(${state.panX}, ${state.panY}) scale(${state.zoom})`);
+        }
+
+        function zoomMap(factor) {
+            const newZoom = Math.min(3.2, Math.max(0.55, state.zoom * factor));
+            // Zoom toward center of 1000x700 viewBox
+            const cx = 500;
+            const cy = 350;
+            state.panX = cx - (cx - state.panX) * (newZoom / state.zoom);
+            state.panY = cy - (cy - state.panY) * (newZoom / state.zoom);
+            state.zoom = newZoom;
+            applyMapTransform();
+        }
+
+        function resetZoom() {
+            state.zoom = 1;
+            state.panX = 0;
+            state.panY = 0;
+            applyMapTransform();
+        }
+
+        function initPanAndZoom() {
+            const svgContainer = document.getElementById('svgContainer');
+
+            svgContainer.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.station-node')) return;
+                closeStationPopover();
+                state.isDragging = true;
+                state.dragStartX = e.clientX - state.panX;
+                state.dragStartY = e.clientY - state.panY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!state.isDragging) return;
+                state.panX = e.clientX - state.dragStartX;
+                state.panY = e.clientY - state.dragStartY;
+                applyMapTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                state.isDragging = false;
+            });
+
+            // Touch Pan Support
+            svgContainer.addEventListener('touchstart', (e) => {
+                if (e.target.closest('.station-node') || e.touches.length !== 1) return;
+                closeStationPopover();
+                state.isDragging = true;
+                state.dragStartX = e.touches[0].clientX - state.panX;
+                state.dragStartY = e.touches[0].clientY - state.panY;
+            }, { passive: true });
+
+            svgContainer.addEventListener('touchmove', (e) => {
+                if (!state.isDragging || e.touches.length !== 1) return;
+                state.panX = e.touches[0].clientX - state.dragStartX;
+                state.panY = e.touches[0].clientY - state.dragStartY;
+                applyMapTransform();
+            }, { passive: true });
+
+            svgContainer.addEventListener('touchend', () => {
+                state.isDragging = false;
+            });
+
+            // Wheel Zoom
+            svgContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const factor = e.deltaY < 0 ? 1.12 : 0.89;
+                zoomMap(factor);
+            }, { passive: false });
+        }
+
+        // Sidebar Tab Switching
+        function switchTab(tabName) {
+            ['route', 'lines', 'perl'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tabName) {
+                    btn.classList.add('bg-white', 'text-slate-900', 'shadow-xs', 'border', 'border-slate-200/80');
+                    btn.classList.remove('text-slate-600');
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('bg-white', 'text-slate-900', 'shadow-xs', 'border', 'border-slate-200/80');
+                    btn.classList.add('text-slate-600');
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        function openInfoModal() {
+            document.getElementById('infoModal').classList.remove('hidden');
+        }
+
+        function closeInfoModal() {
+            document.getElementById('infoModal').classList.add('hidden');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            document.getElementById('toastMessage').textContent = msg;
+            banner.classList.remove('opacity-0', 'translate-y-2');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('opacity-0', 'translate-y-2');
+            }, 2600);
+        }
+
+        // Initialize App on Window Load
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initPanAndZoom();
+            loadNetwork('london', false);
+        });
+    </script>
+</body>
+</html>
