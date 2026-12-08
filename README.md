@@ -1,8 +1,6 @@
 # Map::Tube Interactive Transit Explorer
 
-[![CPAN](https://img.shields.io/badge/CPAN-Map%3A%3ATube-blue.svg)](https://metacpan.org/pod/Map::Tube)
-[![Author](https://img.shields.io/badge/Author-MANWAR-0f172a.svg)](https://metacpan.org/author/MANWAR)
-[![Live Demo](https://img.shields.io/badge/Live%20Explorer-map.manwar.org-10b981.svg)](https://map.manwar.org)
+**CPAN:** [`Map::Tube`](https://metacpan.org/pod/Map::Tube) · **Author:** [`MANWAR`](https://metacpan.org/author/MANWAR) · **Live Explorer:** [`https://map.manwar.org`](https://map.manwar.org)
 
 An interactive transit routing and schematic map explorer built for the **Map::Tube** CPAN ecosystem. It fetches live JSON and XML map definitions directly from GitHub repositories, synthesizes schematic layouts from pure graph topology, computes shortest paths with transfer awareness, and generates runnable Perl (`Map::Tube::*`) snippets.
 
