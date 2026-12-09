@@ -1,0 +1,67 @@
+{
+    "default_map": "London",
+
+    "cors_origins": [
+        "https://map.manwar.org",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "http://0.0.0.0:8080",
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+        "http://0.0.0.0:8081"
+    ],
+
+    "maps": [
+        {
+            "id": "London",
+            "name": "London Underground",
+            "module": "Map::Tube::London",
+            "flag": "🇬🇧",
+            "samples": [
+                ["Paddington", "Bank"],
+                ["Baker Street", "Waterloo"],
+                ["King's Cross St. Pancras", "Victoria"]
+            ]
+        },
+        {
+            "id": "Delhi",
+            "name": "Delhi Metro",
+            "module": "Map::Tube::Delhi",
+            "flag": "🇮🇳",
+            "samples": [
+                ["New Delhi", "Hauz Khas"],
+                ["Kashmere Gate", "Rajiv Chowk"]
+            ]
+        },
+        {
+            "id": "Kolkatta",
+            "name": "Kolkata Metro",
+            "module": "Map::Tube::Kolkatta",
+            "flag": "🇮🇳",
+            "samples": [
+                ["Dakshineswar", "Kavi Subhash"],
+                ["Dum Dum", "Esplanade"]
+            ]
+        },
+        {
+            "id": "Barcelona",
+            "name": "Barcelona Metro",
+            "module": "Map::Tube::Barcelona",
+            "flag": "🇪🇸",
+            "samples": [
+                ["Sants Estació", "Sagrada Família"],
+                ["Catalunya", "Diagonal"]
+            ]
+        },
+        {
+            "id": "Madrid",
+            "name": "Madrid Metro",
+            "module": "Map::Tube::Madrid",
+            "flag": "🇪🇸",
+            "samples": [
+                ["Sol", "Atocha"],
+                ["Nuevos Ministerios", "Moncloa"]
+            ]
+        }
+    ]
+}

@@ -1,0 +1,127 @@
+/* =============================================================================
+ * app.css — Map::Tube Explorer
+ * -----------------------------------------------------------------------------
+ * Hand-written styles that Tailwind utility classes don't cover: base type,
+ * scrollbars, SVG map elements and their animations, and the mobile sidebar.
+ * ========================================================================== */
+
+/* -----------------------------------------------------------------------------
+ * 1. Base
+ * -------------------------------------------------------------------------- */
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F8FAFC;
+    color: #0F172A;
+    overflow: hidden;
+}
+
+.font-mono-code {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Full-height app shell that respects mobile browser chrome */
+@supports (height: 100dvh) {
+    body.mobile-app-shell {
+        height: 100dvh;
+    }
+}
+
+/* -----------------------------------------------------------------------------
+ * 2. Scrollbars
+ * -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+}
+
+/* -----------------------------------------------------------------------------
+ * 3. Map canvas & SVG elements
+ * -------------------------------------------------------------------------- */
+.transit-canvas-bg {
+    background-color: #F8FAFC;
+    background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+/* Line segments between stations */
+.map-line {
+    transition: opacity 0.35s ease, stroke-width 0.35s ease;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Station circles */
+.station-node {
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+    cursor: pointer;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.station-node:hover {
+    transform: scale(1.28);
+}
+
+/* Station name text */
+.station-label {
+    transition: opacity 0.35s ease, fill 0.2s ease, font-weight 0.2s ease;
+    user-select: none;
+    pointer-events: none;
+}
+
+/* -----------------------------------------------------------------------------
+ * 4. Animations
+ * -------------------------------------------------------------------------- */
+
+/* Pulsing ring around the origin and destination stations */
+@keyframes pulseRing {
+    0%   { transform: scale(0.8); opacity: 0.9; }
+    70%  { transform: scale(2.4); opacity: 0; }
+    100% { transform: scale(2.4); opacity: 0; }
+}
+
+.pulse-marker {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulseRing 2s infinite ease-out;
+}
+
+/* Marching dashes drawn over the active route */
+@keyframes dashFlow {
+    to { stroke-dashoffset: -24; }
+}
+
+.route-flow-overlay {
+    stroke-dasharray: 6 6;
+    animation: dashFlow 1s linear infinite;
+}
+
+/* -----------------------------------------------------------------------------
+ * 5. Sidebar (collapsible on mobile)
+ * -------------------------------------------------------------------------- */
+#sidebarPanel {
+    transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.sidebar-collapsed-mobile {
+    max-height: 0 !important;
+    opacity: 0;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    border-bottom-width: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none;
+}
