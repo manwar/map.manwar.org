@@ -2,6 +2,8 @@
  * utils.js — Small DOM and formatting helpers shared by every module.
  */
 
+import { createIcons } from '../vendor/lucide-icons.js';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Shorthand for document.getElementById. */
@@ -36,10 +38,12 @@ export function svgEl(tag, attrs = {}) {
     return el;
 }
 
-/** Re-render Lucide icons for newly inserted markup (no-op if the CDN failed). */
+/** Replace <i data-lucide="..."> placeholders with SVG icons (self-hosted, tree-shaken). */
 export function refreshIcons() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
+    try {
+        createIcons();
+    } catch (err) {
+        console.warn('Icons could not be rendered:', err);
     }
 }
 

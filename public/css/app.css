@@ -26,6 +26,30 @@ body {
     }
 }
 
+/* Visible keyboard focus on everything interactive (Tailwind's reset removes it) */
+:focus-visible {
+    outline: 2px solid #2563EB;
+    outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline-offset: 0;
+}
+
+/* Respect the OS "reduce motion" setting */
+@media (prefers-reduced-motion: reduce) {
+    .pulse-marker,
+    .route-flow-overlay {
+        animation: none;
+    }
+
+    * {
+        transition-duration: 0.01ms !important;
+    }
+}
+
 /* -----------------------------------------------------------------------------
  * 2. Scrollbars
  * -------------------------------------------------------------------------- */

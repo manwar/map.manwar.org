@@ -1,6 +1,8 @@
 {
     "default_map": "London",
 
+    "preload": true,
+
     "cors_origins": [
         "https://map.manwar.org",
         "http://localhost:8080",

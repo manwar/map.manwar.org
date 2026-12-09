@@ -13,23 +13,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Map::Tube — Interactive Metro Routing &amp; CPAN Explorer</title>
+    <title>Map::Tube Explorer: Interactive Metro Routing</title>
+    <meta name="description" content="Explore metro networks and find shortest routes between stations, powered by the Map::Tube CPAN modules.">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <!-- API base URL override for this deployment. Leave empty to use the default
+         (localhost:5000 when served locally, otherwise js/config.js PRODUCTION_API_BASE). -->
+    <meta name="map-tube-api" content="">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
 
-    <!-- Tailwind CSS (Play CDN) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fonts: Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <!-- Lucide icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <!-- App styles & entry point -->
-    <link rel="stylesheet" href="css/app.css">
+    <!-- Styles (fonts + compiled Tailwind + app.css) and entry script; rewritten with hashed names by `npm run build` -->
+    <link rel="stylesheet" href="css/main.css">
     <script type="module" src="js/app.js"></script>
 </head>
 <body class="mobile-app-shell h-screen w-screen flex flex-col select-none md:select-auto overflow-hidden">
+
+    <noscript>
+        <div style="padding:2rem;font-family:system-ui,sans-serif;text-align:center">
+            Map::Tube Explorer needs JavaScript to draw the map and talk to the routing API.
+        </div>
+    </noscript>
 
     <!-- =====================================================================
          HEADER: brand, network selector, status pill, docs & MetaCPAN links
@@ -81,8 +84,8 @@
             </button>
 
             <!-- API status pill (desktop) -->
-            <button type="button" data-action="openApiConfig" id="liveSourcePill" title="Map::Tube API settings"
-                class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors bg-slate-100 border-slate-200 text-slate-700">
+            <button type="button" data-action="openApiConfig" data-dev-only="inert" id="liveSourcePill" title="Map::Tube API settings"
+                class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors bg-slate-100 border-slate-200 text-slate-700" aria-label="Map::Tube API settings">
                 <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                 <span id="liveRepoLabel" class="font-mono-code font-semibold">Connecting…</span>
                 <span id="liveTimestamp" class="opacity-80"></span>
@@ -140,14 +143,14 @@
                             <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">A</div>
                             <input type="text" id="fromInput" list="stationsList" placeholder="Origin station (or click map)..." autocomplete="off"
                                 class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
-                            <button type="button" data-action="clearInput" data-arg="from" title="Clear origin" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                            <button type="button" data-action="clearInput" data-arg="from" title="Clear origin" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer" aria-label="Clear origin">
                                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
 
                         <!-- Swap -->
                         <button type="button" data-action="swapStations" title="Swap origin & destination"
-                            class="self-end -my-1.5 mr-8 z-10 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-xs hover:bg-slate-50 hover:border-slate-300 flex items-center justify-center text-slate-600 transition-transform active:scale-90 cursor-pointer">
+                            class="self-end -my-1.5 mr-8 z-10 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-xs hover:bg-slate-50 hover:border-slate-300 flex items-center justify-center text-slate-600 transition-transform active:scale-90 cursor-pointer" aria-label="Swap origin & destination">
                             <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
                         </button>
 
@@ -156,7 +159,7 @@
                             <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">B</div>
                             <input type="text" id="toInput" list="stationsList" placeholder="Destination station..." autocomplete="off"
                                 class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
-                            <button type="button" data-action="clearInput" data-arg="to" title="Clear destination" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                            <button type="button" data-action="clearInput" data-arg="to" title="Clear destination" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer" aria-label="Clear destination">
                                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
@@ -173,15 +176,15 @@
                             <span>Find Shortest Route</span>
                         </button>
                         <button type="button" data-action="clearRoute" title="Reset route"
-                            class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer">
+                            class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer" aria-label="Reset route">
                             Reset
                         </button>
                     </div>
 
                     <!-- Local-solver option & API badge -->
                     <div class="mt-2.5 flex items-center justify-between gap-2">
-<button type="button" data-action="openApiConfig" id="routingEngineBadge" title="Map::Tube API settings"
-                            class="ml-auto inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md border cursor-pointer bg-slate-100 text-slate-600 border-slate-200">
+<button type="button" data-action="openApiConfig" data-dev-only="inert" id="routingEngineBadge" title="Map::Tube API settings"
+                            class="ml-auto inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md border cursor-pointer bg-slate-100 text-slate-600 border-slate-200" aria-label="Map::Tube API settings">
                             <span id="routingEngineDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                             <span id="routingEngineLabel">Connecting…</span>
                         </button>
@@ -193,7 +196,7 @@
 
                 <!-- Itinerary / messages -->
                 <div class="flex-1 overflow-y-auto p-4">
-                    <div id="routeEmptyState" class="h-full flex flex-col items-center justify-center text-center py-6"></div>
+                    <div id="routeEmptyState" role="status" aria-live="polite" class="h-full flex flex-col items-center justify-center text-center py-6"></div>
 
                     <div id="routeItinerary" class="hidden space-y-4">
                         <div class="flex items-center justify-between gap-2">
@@ -300,12 +303,12 @@
             <!-- Layout & label toggles (top-right, tablet/desktop) -->
             <div class="hidden sm:flex absolute top-4 right-4 z-10 items-center gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
                 <button type="button" data-action="toggleLayoutMode" id="layoutModeBtn" title="Switch between force-directed graph and octilinear 45°/90° schematic"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer">
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer" aria-label="Switch between force-directed graph and octilinear 45°/90° schematic">
                     <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
                     <span id="layoutModeText">Organic Graph</span>
                 </button>
                 <button type="button" data-action="toggleAllLabels" id="toggleLabelsBtn" title="Toggle station name visibility"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer">
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer" aria-label="Toggle station name visibility">
                     <i data-lucide="tag" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span id="toggleLabelsText">Hub Labels</span>
                 </button>
@@ -313,16 +316,16 @@
 
             <!-- Layout & label toggles (mobile) -->
             <div class="flex sm:hidden absolute top-2.5 right-2.5 z-10 items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-sm">
-                <button type="button" data-action="toggleLayoutMode" title="Toggle layout mode" class="p-2 rounded-lg bg-slate-100 text-slate-800 cursor-pointer">
+                <button type="button" data-action="toggleLayoutMode" title="Toggle layout mode" class="p-2 rounded-lg bg-slate-100 text-slate-800 cursor-pointer" aria-label="Toggle layout mode">
                     <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
                 </button>
-                <button type="button" data-action="toggleAllLabels" title="Toggle station labels" class="p-2 rounded-lg text-slate-700 cursor-pointer">
+                <button type="button" data-action="toggleAllLabels" title="Toggle station labels" class="p-2 rounded-lg text-slate-700 cursor-pointer" aria-label="Toggle station labels">
                     <i data-lucide="tag" class="w-3.5 h-3.5 text-slate-500"></i>
                 </button>
             </div>
 
             <!-- Loading overlay -->
-            <div id="mapLoadingOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+            <div id="mapLoadingOverlay" role="status" aria-live="polite" class="hidden absolute inset-0 z-30 bg-slate-50/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
                 <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center mb-3">
                     <i data-lucide="loader-2" class="w-6 h-6 text-blue-600 animate-spin"></i>
                 </div>
@@ -331,7 +334,7 @@
             </div>
 
             <!-- Error overlay -->
-            <div id="mapErrorOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+            <div id="mapErrorOverlay" role="alert" class="hidden absolute inset-0 z-30 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
                 <div class="bg-white border border-rose-200 rounded-2xl p-6 max-w-md shadow-lg space-y-3">
                     <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
                         <i data-lucide="alert-circle" class="w-6 h-6"></i>
@@ -342,7 +345,7 @@
                         <button type="button" data-action="retryLoad" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
                             Retry
                         </button>
-                        <button type="button" data-action="openApiConfig" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
+                        <button type="button" data-action="openApiConfig" data-dev-only="remove" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
                             API Settings
                         </button>
 </div>
@@ -379,7 +382,7 @@
 
             <!-- SVG map (layers drawn by js/map-view.js) -->
             <div id="svgContainer" class="w-full h-full cursor-grab active:cursor-grabbing flex items-center justify-center touch-none">
-                <svg id="metroSvg" class="w-full h-full" viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid meet">
+                <svg id="metroSvg" role="img" aria-label="Schematic metro network map" class="w-full h-full" viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid meet">
                     <defs>
                         <filter id="routeGlow" x="-20%" y="-20%" width="140%" height="140%">
                             <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.22" />
@@ -404,14 +407,14 @@
 
             <!-- Zoom controls (bottom-right) -->
             <div class="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 z-10 flex flex-col gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 shadow-sm">
-                <button type="button" data-action="zoomMap" data-arg="1.28" title="Zoom In" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                <button type="button" data-action="zoomMap" data-arg="1.28" title="Zoom In" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Zoom In">
                     <i data-lucide="plus" class="w-4 h-4"></i>
                 </button>
-                <button type="button" data-action="zoomMap" data-arg="0.78" title="Zoom Out" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                <button type="button" data-action="zoomMap" data-arg="0.78" title="Zoom Out" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Zoom Out">
                     <i data-lucide="minus" class="w-4 h-4"></i>
                 </button>
                 <div class="h-px bg-slate-200 mx-1 sm:mx-1.5"></div>
-                <button type="button" data-action="resetZoom" title="Fit to Screen" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer">
+                <button type="button" data-action="resetZoom" title="Fit to Screen" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Fit to Screen">
                     <i data-lucide="maximize-2" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -421,7 +424,7 @@
     <!-- =====================================================================
          TOAST
          ===================================================================== -->
-    <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+    <div id="toastBanner" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
         <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
         <span id="toastMessage"></span>
     </div>

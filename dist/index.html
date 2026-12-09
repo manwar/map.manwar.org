@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<!--
+    Map::Tube Explorer — interactive metro routing on top of Map::Tube CPAN maps.
+
+    Markup only. Styles live in css/app.css, behaviour in js/ (ES modules,
+    entry point js/app.js). All map data is fetched from the Map::Tube API
+    (server/map-server.pl); nothing about any network is hard-coded here.
+
+    Buttons declare their behaviour with data-action="..." (+ optional
+    data-arg="..."), dispatched by js/app.js.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://localhost:5000; object-src 'none'; base-uri 'self'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map::Tube Explorer: Interactive Metro Routing</title>
+    <meta name="description" content="Explore metro networks and find shortest routes between stations, powered by the Map::Tube CPAN modules.">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <!-- API base URL override for this deployment. Leave empty to use the default
+         (localhost:5000 when served locally, otherwise js/config.js PRODUCTION_API_BASE). -->
+    <meta name="map-tube-api" content="http://localhost:5000/api/map-tube">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <!-- Styles (fonts + compiled Tailwind + app.css) and entry script; rewritten with hashed names by `npm run build` -->
+    <link rel="preload" href="assets/fonts/inter-latin-wght-normal-O25CN4JL.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/main-DQ7TCVTM.css">
+    <script type="module" src="assets/app-PQ7LE47X.js"></script>
+</head>
+<body class="mobile-app-shell h-screen w-screen flex flex-col select-none md:select-auto overflow-hidden">
+
+    <noscript>
+        <div style="padding:2rem;font-family:system-ui,sans-serif;text-align:center">
+            Map::Tube Explorer needs JavaScript to draw the map and talk to the routing API.
+        </div>
+    </noscript>
+
+    <!-- =====================================================================
+         HEADER: brand, network selector, status pill, docs & MetaCPAN links
+         ===================================================================== -->
+    <header class="min-h-14 md:h-16 bg-white border-b border-slate-200 px-3 sm:px-4 lg:px-6 py-2 md:py-0 flex items-center justify-between gap-2 z-30 shrink-0 shadow-xs">
+        <div class="flex items-center gap-2 sm:gap-3 md:gap-5 min-w-0">
+
+            <!-- Brand -->
+            <a href="./" data-action="resetAll" class="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-900 flex items-center justify-center shadow-sm group-hover:bg-blue-600 transition-colors">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="7" />
+                        <line x1="2" y1="12" x2="22" y2="12" stroke-width="2.8" />
+                        <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-extrabold tracking-tight text-slate-900 text-sm sm:text-base md:text-lg leading-none">Map::Tube</span>
+                        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono-code font-semibold bg-blue-50 text-blue-700 border border-blue-200">CPAN</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:block">Graph-Based Metro Routing Engine</span>
+                </div>
+            </a>
+
+            <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+
+            <!-- Network selector (options come from GET /maps) -->
+            <div class="relative flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <label for="citySelector" class="sr-only">Select Metro Network</label>
+                <div class="relative flex items-center min-w-0">
+                    <span id="cityFlag" class="absolute left-2.5 sm:left-3 text-sm sm:text-base pointer-events-none">🚇</span>
+                    <select id="citySelector"
+                        class="appearance-none bg-slate-100 hover:bg-slate-200/70 text-slate-900 font-semibold text-xs sm:text-sm rounded-xl pl-8 sm:pl-9 pr-7 sm:pr-9 py-2 border border-slate-200/80 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all cursor-pointer max-w-[155px] xs:max-w-[185px] sm:max-w-none truncate">
+                        <option value="" disabled selected>Loading maps…</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-2 sm:right-3 pointer-events-none"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right-hand actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
+            <!-- Mobile: show/hide planner -->
+            <button type="button" data-action="toggleMobileSidebar" id="mobilePanelToggleBtn"
+                class="md:hidden inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl border border-blue-200/80 transition-colors cursor-pointer">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                <span id="mobilePanelToggleText">Hide</span>
+            </button>
+
+            <!-- API status pill (desktop) -->
+            <button type="button" data-action="openApiConfig" data-dev-only="inert" id="liveSourcePill" title="Map::Tube API settings"
+                class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-medium cursor-pointer transition-colors bg-slate-100 border-slate-200 text-slate-700" aria-label="Map::Tube API settings">
+                <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="liveRepoLabel" class="font-mono-code font-semibold">Connecting…</span>
+                <span id="liveTimestamp" class="opacity-80"></span>
+            </button>
+
+            <button type="button" data-action="openModal" data-arg="infoModal"
+                class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
+                <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-600"></i>
+                <span>Architecture &amp; Docs</span>
+            </button>
+            <a id="metacpanLink" href="https://metacpan.org/pod/Map::Tube" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded-xl sm:rounded-lg shadow-xs transition-all">
+                <span class="hidden sm:inline">MetaCPAN</span>
+                <span class="sm:hidden">CPAN</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         MAIN: sidebar (left) + map canvas (right)
+         ===================================================================== -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- -----------------------------------------------------------------
+             SIDEBAR
+             ----------------------------------------------------------------- -->
+        <aside id="sidebarPanel" class="w-full md:w-[400px] lg:w-[430px] bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col z-20 shrink-0 max-h-[52dvh] md:max-h-full shadow-sm">
+
+            <!-- Tabs -->
+            <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50/70 p-1.5 gap-1 shrink-0">
+                <button type="button" data-action="switchTab" data-arg="route" id="tab-route"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all bg-white text-slate-900 shadow-xs border border-slate-200/80 cursor-pointer">
+                    <i data-lucide="navigation" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span>Route Finder</span>
+                </button>
+                <button type="button" data-action="switchTab" data-arg="lines" id="tab-lines"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-white/60 cursor-pointer">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>Lines &amp; Nodes</span>
+                </button>
+                <button type="button" data-action="switchTab" data-arg="perl" id="tab-perl"
+                    class="tab-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 hover:bg-white/60 cursor-pointer">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 text-purple-600"></i>
+                    <span>Perl / CPAN</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: ROUTE FINDER ======================================= -->
+            <div id="panel-route" class="flex-1 flex flex-col overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-white shrink-0">
+                    <div class="relative flex flex-col gap-2.5">
+                        <!-- Origin -->
+                        <div class="relative">
+                            <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">A</div>
+                            <input type="text" id="fromInput" list="stationsList" placeholder="Origin station (or click map)..." autocomplete="off"
+                                class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
+                            <button type="button" data-action="clearInput" data-arg="from" title="Clear origin" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer" aria-label="Clear origin">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Swap -->
+                        <button type="button" data-action="swapStations" title="Swap origin & destination"
+                            class="self-end -my-1.5 mr-8 z-10 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-xs hover:bg-slate-50 hover:border-slate-300 flex items-center justify-center text-slate-600 transition-transform active:scale-90 cursor-pointer" aria-label="Swap origin & destination">
+                            <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+                        </button>
+
+                        <!-- Destination -->
+                        <div class="relative">
+                            <div class="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center w-5 h-5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">B</div>
+                            <input type="text" id="toInput" list="stationsList" placeholder="Destination station..." autocomplete="off"
+                                class="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">
+                            <button type="button" data-action="clearInput" data-arg="to" title="Clear destination" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer" aria-label="Clear destination">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <!-- Station suggestions (filled from the loaded map) -->
+                        <datalist id="stationsList"></datalist>
+                    </div>
+
+                    <!-- Find / Reset -->
+                    <div class="mt-3 flex items-center gap-2">
+                        <button type="button" data-action="calculateRoute"
+                            class="flex-1 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
+                            <i data-lucide="route" class="w-4 h-4"></i>
+                            <span>Find Shortest Route</span>
+                        </button>
+                        <button type="button" data-action="clearRoute" title="Reset route"
+                            class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer" aria-label="Reset route">
+                            Reset
+                        </button>
+                    </div>
+
+                    <!-- Local-solver option & API badge -->
+                    <div class="mt-2.5 flex items-center justify-between gap-2">
+<button type="button" data-action="openApiConfig" data-dev-only="inert" id="routingEngineBadge" title="Map::Tube API settings"
+                            class="ml-auto inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md border cursor-pointer bg-slate-100 text-slate-600 border-slate-200" aria-label="Map::Tube API settings">
+                            <span id="routingEngineDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                            <span id="routingEngineLabel">Connecting…</span>
+                        </button>
+                    </div>
+
+                    <!-- Sample routes (from GET /maps) -->
+                    <div id="sampleRoutesContainer" class="mt-2.5 flex items-center gap-1.5 flex-wrap"></div>
+                </div>
+
+                <!-- Itinerary / messages -->
+                <div class="flex-1 overflow-y-auto p-4">
+                    <div id="routeEmptyState" role="status" aria-live="polite" class="h-full flex flex-col items-center justify-center text-center py-6"></div>
+
+                    <div id="routeItinerary" class="hidden space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="routeEngineSourceBadge" class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1"></span>
+                            <span class="text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700" data-bind="module"></span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricStops" class="text-base font-extrabold text-slate-900">0</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Stops</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricTransfers" class="text-base font-extrabold text-slate-900">0</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Transfers</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricTime" class="text-base font-extrabold text-slate-900">0m</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Est. Time</div>
+                            </div>
+                        </div>
+
+                        <div id="itinerarySteps" class="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: LINES & NODES ====================================== -->
+            <div id="panel-lines" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="p-3 border-b border-slate-100 bg-white shrink-0">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="linesFilterInput" placeholder="Filter lines or stations..."
+                            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
+                    </div>
+                </div>
+                <!-- Line cards (from GET /lines) -->
+                <div id="linesExplorerList" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50/40"></div>
+            </div>
+
+            <!-- TAB 3: PERL / CPAN ======================================== -->
+            <div id="panel-perl" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-900 text-slate-100">
+                <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60 shrink-0">
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="subtab-perl" data-action="switchCodeSubTab" data-arg="perl"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-800 text-white cursor-pointer">Perl</button>
+                        <button type="button" id="subtab-cli" data-action="switchCodeSubTab" data-arg="cli"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">CLI &amp; API</button>
+                        <button type="button" id="subtab-schema" data-action="switchCodeSubTab" data-arg="schema"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">Graph</button>
+                    </div>
+                    <button type="button" data-action="copyCode"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                        <i data-lucide="copy" class="w-3 h-3"></i>
+                        <span>Copy</span>
+                    </button>
+                </div>
+
+                <!-- Generated Perl script -->
+                <div id="perlCodeContainer" class="flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed">
+                    <pre id="perlCodeBlock" class="whitespace-pre-wrap text-slate-200"></pre>
+                </div>
+
+                <!-- API request & map-tube CLI -->
+                <div id="cliOutputContainer" class="hidden flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed space-y-3"></div>
+
+                <!-- Graph summary -->
+                <div id="schemaInspectorContainer" class="hidden flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed space-y-3 text-slate-300"></div>
+
+                <div class="p-3.5 bg-slate-950/90 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
+                    <span>Install via <code class="text-emerald-400">cpanm</code></span>
+                    <code class="bg-slate-900 px-2 py-1 rounded border border-slate-800 text-slate-200">cpanm <span data-bind="module">Map::Tube</span></code>
+                </div>
+            </div>
+        </aside>
+
+        <!-- -----------------------------------------------------------------
+             MAP CANVAS
+             ----------------------------------------------------------------- -->
+        <section id="mapViewport" class="flex-1 relative transit-canvas-bg overflow-hidden flex flex-col min-h-[38dvh] md:min-h-0">
+
+            <!-- Network title & stats (top-left) -->
+            <div class="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-10 pointer-events-none flex flex-col gap-2 max-w-[calc(100%-1.25rem)] sm:max-w-[calc(100%-2rem)]">
+                <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-sm inline-flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h1 id="mapNetworkTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">Map::Tube Explorer</h1>
+                            <span id="mapPluginBadge" class="text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">…</span>
+                        </div>
+                        <p id="mapNetworkMeta" class="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5 truncate">Loading map list…</p>
+                    </div>
+                </div>
+
+                <!-- Highlighted line banner -->
+                <div id="activeLineBanner" class="hidden bg-slate-900 text-white rounded-xl px-3.5 py-2 shadow-md items-center gap-2.5 pointer-events-auto self-start">
+                    <span id="activeLineDot" class="w-3 h-3 rounded-full"></span>
+                    <span id="activeLineName" class="text-xs font-semibold"></span>
+                    <button type="button" data-action="clearLineHighlight" class="ml-1 text-slate-400 hover:text-white cursor-pointer">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Layout & label toggles (top-right, tablet/desktop) -->
+            <div class="hidden sm:flex absolute top-4 right-4 z-10 items-center gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
+                <button type="button" data-action="toggleLayoutMode" id="layoutModeBtn" title="Switch between force-directed graph and octilinear 45°/90° schematic"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer" aria-label="Switch between force-directed graph and octilinear 45°/90° schematic">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span id="layoutModeText">Organic Graph</span>
+                </button>
+                <button type="button" data-action="toggleAllLabels" id="toggleLabelsBtn" title="Toggle station name visibility"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer" aria-label="Toggle station name visibility">
+                    <i data-lucide="tag" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span id="toggleLabelsText">Hub Labels</span>
+                </button>
+            </div>
+
+            <!-- Layout & label toggles (mobile) -->
+            <div class="flex sm:hidden absolute top-2.5 right-2.5 z-10 items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-sm">
+                <button type="button" data-action="toggleLayoutMode" title="Toggle layout mode" class="p-2 rounded-lg bg-slate-100 text-slate-800 cursor-pointer" aria-label="Toggle layout mode">
+                    <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
+                </button>
+                <button type="button" data-action="toggleAllLabels" title="Toggle station labels" class="p-2 rounded-lg text-slate-700 cursor-pointer" aria-label="Toggle station labels">
+                    <i data-lucide="tag" class="w-3.5 h-3.5 text-slate-500"></i>
+                </button>
+            </div>
+
+            <!-- Loading overlay -->
+            <div id="mapLoadingOverlay" role="status" aria-live="polite" class="hidden absolute inset-0 z-30 bg-slate-50/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center mb-3">
+                    <i data-lucide="loader-2" class="w-6 h-6 text-blue-600 animate-spin"></i>
+                </div>
+                <h3 id="loadingTitle" class="text-sm font-extrabold text-slate-900">Loading…</h3>
+                <p id="loadingSubtitle" class="text-xs font-mono-code text-slate-500 mt-1 max-w-md break-all"></p>
+            </div>
+
+            <!-- Error overlay -->
+            <div id="mapErrorOverlay" role="alert" class="hidden absolute inset-0 z-30 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
+                <div class="bg-white border border-rose-200 rounded-2xl p-6 max-w-md shadow-lg space-y-3">
+                    <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                    </div>
+                    <h3 id="errorTitle" class="text-sm font-extrabold text-slate-900">Load error</h3>
+                    <p id="errorDetailText" class="text-xs text-slate-500 leading-relaxed break-words"></p>
+                    <div class="flex items-center justify-center gap-2 pt-2 flex-wrap">
+                        <button type="button" data-action="retryLoad" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                            Retry
+                        </button>
+                        <button type="button" data-action="openApiConfig" data-dev-only="remove" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
+                            API Settings
+                        </button>
+</div>
+                </div>
+            </div>
+
+            <!-- Station popover -->
+            <div id="stationPopover" class="hidden absolute z-20 bg-white/95 backdrop-blur-md border border-slate-200 rounded-2xl shadow-lg p-3.5 w-72 transition-all">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Station Node</span>
+                            <span id="popoverStationId" class="text-[10px] font-mono-code font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded"></span>
+                        </div>
+                        <h4 id="popoverStationName" class="text-sm font-extrabold text-slate-900 leading-snug mt-0.5"></h4>
+                    </div>
+                    <button type="button" data-action="closeStationPopover" class="text-slate-400 hover:text-slate-700 p-0.5 rounded-lg cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div id="popoverLines" class="flex flex-wrap gap-1.5 mt-2"></div>
+                <div id="popoverNeighbors" class="mt-2 text-[11px] text-slate-500 leading-snug"></div>
+                <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                    <button type="button" data-action="setStationFromPopover" data-arg="from"
+                        class="py-1.5 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                        Set Origin
+                    </button>
+                    <button type="button" data-action="setStationFromPopover" data-arg="to"
+                        class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                        Set Dest
+                    </button>
+                </div>
+            </div>
+
+            <!-- SVG map (layers drawn by js/map-view.js) -->
+            <div id="svgContainer" class="w-full h-full cursor-grab active:cursor-grabbing flex items-center justify-center touch-none">
+                <svg id="metroSvg" role="img" aria-label="Schematic metro network map" class="w-full h-full" viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid meet">
+                    <defs>
+                        <filter id="routeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                            <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.22" />
+                        </filter>
+                        <filter id="nodeShadow" x="-30%" y="-30%" width="160%" height="160%">
+                            <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0F172A" flood-opacity="0.25" />
+                        </filter>
+                    </defs>
+                    <g id="mapTransformGroup">
+                        <g id="layer-lines"></g>
+                        <g id="layer-route"></g>
+                        <g id="layer-stations"></g>
+                        <g id="layer-labels"></g>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Line legend (bottom-left) -->
+            <div class="absolute bottom-2.5 left-2.5 sm:bottom-4 sm:left-4 z-10 max-w-[calc(100%-4.25rem)] sm:max-w-[calc(100%-6rem)] pointer-events-none">
+                <div id="mapLegend" class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl sm:rounded-2xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-sm flex items-center gap-2 sm:gap-2.5 flex-wrap max-h-16 sm:max-h-24 overflow-y-auto pointer-events-auto empty:hidden"></div>
+            </div>
+
+            <!-- Zoom controls (bottom-right) -->
+            <div class="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 z-10 flex flex-col gap-1 sm:gap-1.5 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl sm:rounded-2xl p-1 sm:p-1.5 shadow-sm">
+                <button type="button" data-action="zoomMap" data-arg="1.28" title="Zoom In" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Zoom In">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-action="zoomMap" data-arg="0.78" title="Zoom Out" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Zoom Out">
+                    <i data-lucide="minus" class="w-4 h-4"></i>
+                </button>
+                <div class="h-px bg-slate-200 mx-1 sm:mx-1.5"></div>
+                <button type="button" data-action="resetZoom" title="Fit to Screen" class="w-9 h-9 rounded-lg sm:rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors cursor-pointer" aria-label="Fit to Screen">
+                    <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- =====================================================================
+         TOAST
+         ===================================================================== -->
+    <div id="toastBanner" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: API settings
+         ===================================================================== -->
+    <div id="apiConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="server" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Map::Tube API</h3>
+                        <p class="text-xs text-slate-500">PAGI::FastAPI service that serves maps, lines and routes</p>
+                    </div>
+                </div>
+                <button type="button" data-action="closeModal" data-arg="apiConfigModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs">
+                <div>
+                    <label for="remoteApiUrlInput" class="block font-bold text-slate-800 mb-1.5">API base URL</label>
+                    <input type="url" id="remoteApiUrlInput"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono-code text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500">
+                    <!-- Preset buttons (from js/config.js) -->
+                    <div id="apiPresetButtons" class="mt-2 flex items-center gap-2 flex-wrap"></div>
+                    <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                        The page calls <code class="font-mono-code bg-slate-100 px-1 rounded">/maps</code>,
+                        <code class="font-mono-code bg-slate-100 px-1 rounded">/lines</code>,
+                        <code class="font-mono-code bg-slate-100 px-1 rounded">/map</code> and
+                        <code class="font-mono-code bg-slate-100 px-1 rounded">/route</code> under this URL.
+                        The setting is remembered in this browser; <code class="font-mono-code bg-slate-100 px-1 rounded">?api=…</code> in the page URL overrides it.
+                    </p>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" data-action="closeModal" data-arg="apiConfigModal" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="button" data-action="saveApiConfig" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl cursor-pointer">
+                        Save &amp; Reload
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         MODAL: about / architecture
+         ===================================================================== -->
+    <div id="infoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">M::T</div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">About Map::Tube Explorer</h3>
+                        <p class="text-xs text-slate-500">PAGI::FastAPI backend &amp; automatic schematic layout</p>
+                    </div>
+                </div>
+                <button type="button" data-action="closeModal" data-arg="infoModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed max-h-[70vh] overflow-y-auto">
+                <p>
+                    Every map, line, station and route on this page comes from a
+                    <strong class="text-slate-900">PAGI::FastAPI</strong> Perl service backed by installed
+                    <strong class="text-slate-900">Map::Tube::*</strong> CPAN modules.
+                </p>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                        <i data-lucide="server" class="w-4 h-4 text-emerald-600"></i> Server routing
+                    </div>
+                    <p class="text-xs text-slate-500">Routes are computed by <code class="font-mono-code">get_shortest_route()</code> on the server, exactly as in Perl. The browser only draws the result.</p>
+                </div>
+                <div class="bg-slate-900 text-slate-200 rounded-xl p-3.5 font-mono-code text-xs">
+                    <div class="text-slate-400 mb-1"># Core Map::Tube API</div>
+                    <div>use <span data-bind="module">Map::Tube</span>;</div>
+                    <div>my $tube  = <span data-bind="module">Map::Tube</span>-&gt;new;</div>
+                    <div>my $route = $tube-&gt;get_shortest_route($from, $to);</div>
+                    <div>print $route-&gt;as_string, "\n";</div>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <a href="https://metacpan.org/author/MANWAR" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+                    <span>View Author Profile (MANWAR) on MetaCPAN</span>
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                </a>
+                <button type="button" data-action="closeModal" data-arg="infoModal" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl cursor-pointer">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

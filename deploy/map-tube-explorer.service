@@ -1,0 +1,41 @@
+# systemd unit for the Map::Tube Explorer API.
+# Install:  sudo cp deploy/map-tube-explorer.service /etc/systemd/system/
+#           sudo systemctl daemon-reload && sudo systemctl enable --now map-tube-explorer
+#
+# Adjust User, WorkingDirectory and ExecStart to your install. If perl and the
+# CPAN modules live in perlbrew/plenv, point ExecStart at that pagi-server and
+# add an Environment=PATH=... line. Check `pagi-server --help` for the options
+# your version supports (for example binding to 127.0.0.1 only). Port 5000 must
+# not be reachable from the internet: only nginx should talk to it.
+#
+# If perl/pagi-server live under /home (perlbrew, plenv), change ProtectHome to
+# false (or read-only) below.
+
+[Unit]
+Description=Map::Tube Explorer API (PAGI::FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+User=mapexplorer
+Group=mapexplorer
+WorkingDirectory=/opt/map-tube-explorer
+ExecStart=/usr/local/bin/pagi-server --port 5000 server/map-server.pl
+Environment=MAP_TUBE_EXPLORER_CONF=/opt/map-tube-explorer/server/conf/explorer.json
+Restart=on-failure
+RestartSec=3
+
+# Sandboxing: the service only needs to read its own files.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

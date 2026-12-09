@@ -10,22 +10,38 @@
 // API location
 // -----------------------------------------------------------------------------
 
-/** Production API base, used when the page is not served from a local host. */
+/** Production API base, used when nothing else is configured (see readApiBase). */
 const PRODUCTION_API_BASE = 'https://manwar.org/api/map-tube';
 
 /** Port the local `pagi-server` listens on during development. */
 const LOCAL_API_PORT = 5000;
 
-const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '']);
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]', '']);
+
+/** True when the page is served from the developer's own machine. */
+export const IS_LOCAL_HOST = LOCAL_HOSTNAMES.has(window.location.hostname);
 
 /**
- * Pick a sensible default API base for wherever the page is being served.
- * `0.0.0.0` is mapped to `localhost` because browsers increasingly refuse
- * to fetch from 0.0.0.0.
+ * The API base can be changed from the browser (?api=…, API settings dialog)
+ * only on local hosts. On a public site those would let a crafted link point
+ * the page at someone else's server.
+ */
+export const ALLOW_API_OVERRIDE = IS_LOCAL_HOST;
+
+/**
+ * API base for this deployment, in order of precedence:
+ *   1. <meta name="map-tube-api" content="…"> in index.html (set at deploy time)
+ *   2. http://localhost:5000/api/map-tube when served from a local host
+ *      (0.0.0.0 is mapped to localhost, which browsers increasingly require)
+ *   3. PRODUCTION_API_BASE
  */
 function detectDefaultApiBase() {
-    const host = window.location.hostname;
-    if (LOCAL_HOSTNAMES.has(host)) {
+    const meta = document.querySelector('meta[name="map-tube-api"]');
+    const configured = meta && meta.content.trim();
+    if (configured) return configured;
+
+    if (IS_LOCAL_HOST) {
+        const host = window.location.hostname;
         const apiHost = host === '0.0.0.0' || host === '' ? 'localhost' : host;
         return `http://${apiHost}:${LOCAL_API_PORT}/api/map-tube`;
     }
@@ -37,13 +53,13 @@ function detectDefaultApiBase() {
 // -----------------------------------------------------------------------------
 
 export const CONFIG = Object.freeze({
-    /** Default API base; can be overridden with ?api=... or the settings modal. */
+    /** Default API base (the ?api=… and settings-dialog overrides apply on local hosts only). */
     defaultApiBase: detectDefaultApiBase(),
 
     /** Quick-pick buttons shown in the API settings modal. */
     apiPresets: [
         { label: `Local (localhost:${LOCAL_API_PORT})`, url: `http://localhost:${LOCAL_API_PORT}/api/map-tube` },
-        { label: 'Production (manwar.org)', url: PRODUCTION_API_BASE }
+        { label: 'Production', url: PRODUCTION_API_BASE }
     ],
 
     /** localStorage key used to remember a custom API base per browser. */

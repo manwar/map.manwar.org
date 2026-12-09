@@ -7,7 +7,7 @@
  *   GET {base}/route?map=ID&from=&to=    → { nodes, as_string, stops, ... }
  */
 
-import { CONFIG } from './config.js';
+import { CONFIG, ALLOW_API_OVERRIDE } from './config.js';
 
 // -----------------------------------------------------------------------------
 // API base URL (query string > saved setting > auto-detected default)
@@ -30,9 +30,9 @@ function readSavedBase() {
     }
 }
 
+// Browser-side overrides (?api=…, saved setting) are honoured on local hosts only.
 let apiBase = normaliseBase(
-    new URLSearchParams(window.location.search).get('api') ||
-    readSavedBase() ||
+    (ALLOW_API_OVERRIDE && (new URLSearchParams(window.location.search).get('api') || readSavedBase())) ||
     CONFIG.defaultApiBase
 );
 
@@ -40,8 +40,9 @@ export function getApiBase() {
     return apiBase;
 }
 
-/** Change the API base and remember it in this browser. */
+/** Change the API base and remember it in this browser (local hosts only). */
 export function setApiBase(url) {
+    if (!ALLOW_API_OVERRIDE) return apiBase;
     apiBase = normaliseBase(url) || CONFIG.defaultApiBase;
     try {
         localStorage.setItem(CONFIG.apiStorageKey, apiBase);

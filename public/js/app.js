@@ -7,7 +7,8 @@
  * listener looks the action up in ACTIONS below.
  */
 
-import { byId, refreshIcons, setHidden } from './utils.js';
+import { ALLOW_API_OVERRIDE } from './config.js';
+import { byId, refreshIcons, setHidden, showToast } from './utils.js';
 import {
     loadCatalogue, retryLoad, handleMapSelectChange, prepareApiConfigModal, saveApiConfig
 } from './network.js';
@@ -131,8 +132,42 @@ function bindEvents() {
 // 4. BOOT
 // =============================================================================
 
+/**
+ * On a public site the API address can't be changed from the browser, so
+ * the controls that open the API settings dialog are removed or made inert.
+ */
+function applyDeploymentMode() {
+    if (ALLOW_API_OVERRIDE) return;
+    document.querySelectorAll('[data-dev-only]').forEach(el => {
+        if (el.dataset.devOnly === 'remove') {
+            el.remove();
+            return;
+        }
+        el.removeAttribute('data-action');
+        el.removeAttribute('title');
+        el.removeAttribute('aria-label');
+        el.classList.remove('cursor-pointer', 'hover:bg-emerald-100/80');
+        el.classList.add('cursor-default', 'pointer-events-none');
+        el.tabIndex = -1;
+    });
+}
+
+/** Last-resort handlers so an unexpected error never fails silently. */
+function installGlobalErrorHandlers() {
+    window.addEventListener('error', (e) => {
+        console.error('Unhandled error:', e.error || e.message);
+        showToast('Something went wrong. Please reload the page.');
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+        console.error('Unhandled promise rejection:', e.reason);
+        showToast('Something went wrong. Please try again.');
+    });
+}
+
 function boot() {
+    installGlobalErrorHandlers();
     refreshIcons();
+    applyDeploymentMode();
     bindEvents();
     setupMapInteractions();
     showRouteIdle();

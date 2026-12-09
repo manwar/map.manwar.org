@@ -1,0 +1,50 @@
+# Map::Tube Explorer — nginx configuration for the API
+# =============================================================================
+# The front end is on GitHub Pages (https://map.manwar.org), so nginx only has
+# to serve the API on the existing manwar.org site:
+#
+#   https://manwar.org/api/map-tube/*  ->  pagi-server on 127.0.0.1:5000
+#
+# 1. Put the two directives under "http{}-level" into the http {} context
+#    (e.g. /etc/nginx/conf.d/map-tube.conf, which is included at http level).
+# 2. Put the `location` blocks inside your EXISTING `server { server_name manwar.org; }`.
+#    Do not add a second server block for manwar.org.
+#
+# CORS headers come from the app itself (cors_origins in explorer.json).
+# =============================================================================
+
+# --- http{}-level ------------------------------------------------------------
+# Cache for API responses. Map data only changes when a CPAN module is upgraded.
+proxy_cache_path /var/cache/nginx/map-tube levels=1:2 keys_zone=map_tube:10m
+                 max_size=200m inactive=1d use_temp_path=off;
+
+# Per-client request limit for the API (routes are cheap but not free).
+limit_req_zone $binary_remote_addr zone=map_tube_api:10m rate=20r/s;
+
+# --- inside the existing manwar.org server {} block ---------------------------
+    location /api/map-tube/ {
+        limit_req zone=map_tube_api burst=40 nodelay;
+        limit_except GET OPTIONS { deny all; }
+
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 20s;
+
+        # Cache successful responses; map data is static between CPAN upgrades.
+        proxy_cache map_tube;
+        proxy_cache_key "$request_method$uri$is_args$args";
+        proxy_cache_valid 200 1h;
+        proxy_cache_valid 400 422 1m;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503;
+        proxy_cache_lock on;
+        add_header X-Cache-Status $upstream_cache_status always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # Health check under the API prefix, so it can't clash with the main site.
+    location = /api/map-tube/health {
+        proxy_pass http://127.0.0.1:5000/health;
+        access_log off;
+    }

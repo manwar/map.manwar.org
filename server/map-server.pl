@@ -17,6 +17,7 @@
 #  MAP_TUBE_EXPLORER_CONF environment variable).
 #
 #  Run:  pagi-server --port 5000 server/map-server.pl
+#  Production: see ../deploy/ (systemd unit, nginx config)
 # =============================================================================
 
 use v5.38;
@@ -27,6 +28,7 @@ use PAGI::FastAPI;
 use Types::Standard qw(Str Maybe);
 use Future::AsyncAwait;
 use Module::Load qw(load);
+use Scalar::Util qw(blessed);
 use JSON::PP ();
 use File::Basename qw(dirname);
 use File::Spec;
@@ -41,6 +43,12 @@ use Cwd qw(abs_path);
 my $APP_DIR   = dirname( abs_path(__FILE__) );
 my $CONF_FILE = $ENV{MAP_TUBE_EXPLORER_CONF}
     // File::Spec->catfile( $APP_DIR, 'conf', 'explorer.json' );
+
+my $VERSION = '1.2.0';
+
+# Longest station name or map id accepted from a request. Real station names
+# are far shorter; the cap keeps junk input away from Map::Tube's lookups.
+my $MAX_PARAM_LENGTH = 120;
 
 my $CONFIG = _load_config($CONF_FILE);
 
@@ -164,10 +172,47 @@ sub _resolve_map ($c) {
     return ( $map, undef ) if exists $MAPS{$map};
 
     $c->status(400);
-    return ( undef, { error => "Unsupported map: $map", maps => [@MAP_ORDER] } );
+    return ( undef, { error => 'Unsupported map: ' . substr( $map, 0, 40 ), maps => [@MAP_ORDER] } );
 }
 
-# Run a block against the requested map and turn any die() into a 422.
+# Turn a die() message into a client-safe one: first line only, without the
+# trailing " at /path/to/file.pm line 123." that Perl appends.
+sub _client_message ($err) {
+    my ($first) = split /\n/, "$err", 2;
+    $first //= '';
+    $first =~ s/\s+at\s+\S+\s+line\s+\d+\.?\s*\z//;
+    return $first;
+}
+
+# Map::Tube reports user mistakes (unknown station, missing name, no route) as
+# exceptions whose text carries "ERROR" / "(status: N)" and starts with the
+# method name ("Map::Tube::get_shortest_route(): ERROR: ..."); our own routes
+# die with "No route found". Those are the caller's problem (422). Anything
+# else is a bug or a broken map: log it in full and answer with a generic 500
+# so paths and internals never reach clients.
+sub _is_caller_error ( $err, $message ) {
+    return 1 if blessed($err) && $err->can('status');
+    return 1 if $message =~ /\bERROR\b/i;
+    return 1 if $message =~ /\(status:\s*\d+\)/;
+    return 1 if $message =~ /\AMap::Tube::\w+/;
+    return 1 if $message =~ /\ANo route found/;
+    return 0;
+}
+
+sub _error_response ( $c, $err ) {
+    warn "Request failed: $err";
+    my $message = _client_message($err);
+
+    if ( _is_caller_error( $err, $message ) ) {
+        $c->status(422);
+        return { error => $message };
+    }
+
+    $c->status(500);
+    return { error => 'Internal error while processing the request' };
+}
+
+# Run a block against the requested map; any die() becomes a JSON error.
 sub _with_tube ( $c, $code ) {
     my ( $map, $error ) = _resolve_map($c);
     return $error if $error;
@@ -175,8 +220,7 @@ sub _with_tube ( $c, $code ) {
     my $result = eval { $code->( _get_tube($map), $MAPS{$map} ) };
     return $result unless $@;
 
-    $c->status(422);
-    return { error => "$@" };
+    return _error_response( $c, $@ );
 }
 
 # =============================================================================
@@ -185,7 +229,7 @@ sub _with_tube ( $c, $code ) {
 
 my $app = PAGI::FastAPI->new(
     title   => 'Map::Tube Explorer API',
-    version => '1.1.0',
+    version => $VERSION,
 );
 
 $app->add_cors(
@@ -195,7 +239,14 @@ $app->add_cors(
 );
 
 $app->on_startup(async sub {
-    warn sprintf "Map::Tube Explorer API ready (%s)\n", join ', ', @MAP_ORDER;
+    # Parsing a map file takes noticeable time; do it now so the first
+    # visitor doesn't pay for it. Disable with "preload": false in the config.
+    if ( $CONFIG->{preload} // 1 ) {
+        for my $id (@MAP_ORDER) {
+            eval { _get_tube($id); 1 } or warn "Could not preload map '$id': $@";
+        }
+    }
+    warn sprintf "Map::Tube Explorer API %s ready (%s)\n", $VERSION, join ', ', @MAP_ORDER;
 });
 
 # =============================================================================
@@ -209,6 +260,7 @@ $app->get(
         return {
             status  => 'ok',
             service => 'Map::Tube Explorer API',
+            version => $VERSION,
             maps    => [@MAP_ORDER],
         };
     },
@@ -280,6 +332,10 @@ $app->get(
         unless ( length $from && length $to ) {
             $c->status(400);
             return { error => 'Missing from or to parameter' };
+        }
+        if ( length $from > $MAX_PARAM_LENGTH || length $to > $MAX_PARAM_LENGTH ) {
+            $c->status(400);
+            return { error => "Station names are limited to $MAX_PARAM_LENGTH characters" };
         }
 
         return _with_tube( $c, sub ( $tube, $entry ) {
