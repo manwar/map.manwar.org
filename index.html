@@ -23,7 +23,6 @@
         .font-mono-code {
             font-family: 'JetBrains Mono', monospace;
         }
-        /* Custom subtle scrollbars */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -38,7 +37,6 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #94A3B8;
         }
-        /* SVG Map transitions and animations */
         .map-line {
             transition: opacity 0.35s ease, stroke-width 0.35s ease;
             stroke-linecap: round;
@@ -86,14 +84,12 @@
             stroke-dasharray: 6 6;
             animation: dashFlow 1s linear infinite;
         }
-        /* Subtle blueprint grid background for map canvas */
         .transit-canvas-bg {
             background-color: #F8FAFC;
             background-image:
                 radial-gradient(#CBD5E1 1px, transparent 1px);
             background-size: 24px 24px;
         }
-        /* Mobile-friendly viewport height & smooth drawer transitions */
         @supports (height: 100dvh) {
             body.mobile-app-shell {
                 height: 100dvh;
@@ -115,7 +111,7 @@
 </head>
 <body class="mobile-app-shell h-screen w-screen flex flex-col select-none md:select-auto overflow-hidden">
 
-    <!-- Top Navigation Bar (Metroteca-inspired Swiss Transit Header) -->
+    <!-- Top Navigation Bar -->
     <header class="min-h-14 md:h-16 bg-white border-b border-slate-200 px-3 sm:px-4 lg:px-6 py-2 md:py-0 flex items-center justify-between gap-2 z-30 shrink-0 shadow-xs">
         <div class="flex items-center gap-2 sm:gap-3 md:gap-5 min-w-0">
             <!-- Map::Tube Brand Identity -->
@@ -150,14 +146,14 @@
                         <option value="kolkatta">Kolkata Metro (Map::Tube::Kolkatta)</option>
                         <option value="barcelona">Barcelona Metro (Map::Tube::Barcelona)</option>
                         <option value="madrid">Madrid Metro (Map::Tube::Madrid)</option>
-                        <option value="custom">+ Custom GitHub URL / Schema...</option>
+                        <option value="custom">+ Paste JSON / XML Schema...</option>
                     </select>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 absolute right-2 sm:right-3 pointer-events-none"></i>
                 </div>
-                <button onclick="openCustomRepoModal()" title="Load custom GitHub Map::Tube JSON/XML URL or paste schema"
+                <button onclick="openCustomRepoModal()" title="Paste Map::Tube JSON or XML schema"
                     class="inline-flex items-center gap-1 p-2 lg:px-2.5 lg:py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl border border-slate-200/80 transition-colors cursor-pointer shrink-0">
-                    <i data-lucide="git-pull-request" class="w-3.5 h-3.5 text-blue-600"></i>
-                    <span class="hidden lg:inline">Load URL</span>
+                    <i data-lucide="file-code-2" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span class="hidden lg:inline">Paste Schema</span>
                 </button>
             </div>
         </div>
@@ -171,18 +167,13 @@
                 <span id="mobilePanelToggleText">Hide</span>
             </button>
 
-            <!-- Live GitHub Source Pill -->
-            <div id="liveSourcePill" class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 text-[11px] font-medium text-emerald-900">
-                <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span id="liveRepoLabel" class="font-mono-code font-semibold">manwar/Map-Tube-London</span>
-                <span id="liveTimestamp" class="text-emerald-700/80">• Live</span>
-                <a id="liveGithubLink" href="https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json" target="_blank" rel="noopener noreferrer" title="View source on GitHub" class="text-emerald-700 hover:text-emerald-950 ml-0.5">
-                    <i data-lucide="github" class="w-3.5 h-3.5"></i>
-                </a>
-                <button onclick="refreshCurrentNetwork()" title="Refetch from GitHub" class="text-emerald-700 hover:text-emerald-950 ml-0.5 cursor-pointer">
-                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                </button>
-            </div>
+            <!-- CPAN Backend Status Pill -->
+            <button type="button" onclick="openApiConfigModal()" id="liveSourcePill"
+                class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/90 hover:bg-emerald-100/80 border border-emerald-200/90 text-[11px] font-medium text-emerald-900 cursor-pointer transition-colors">
+                <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="liveRepoLabel" class="font-mono-code font-semibold">manwar.org/api/map-tube</span>
+                <span id="liveTimestamp" class="text-emerald-700/80">• PAGI::FastAPI</span>
+            </button>
 
             <button onclick="openInfoModal()" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
                 <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-600"></i>
@@ -273,25 +264,26 @@
                         </button>
                     </div>
 
-                    <!-- Routing Preference Toggle & Sample Quick Routes -->
+                    <!-- Routing Preference Toggle & CPAN Backend Pill -->
                     <div class="mt-2.5 flex items-center justify-between gap-2">
                         <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
                             <input type="checkbox" id="minTransfersToggle" checked onchange="if(state.fromStation && state.toStation) calculateRoute()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
                             <span>Minimize line transfers</span>
                         </label>
-                        <span id="stationCountHint" class="text-[11px] font-mono-code text-slate-400">0 stations</span>
+                        <button type="button" onclick="openApiConfigModal()" id="routingEngineBadge" title="Configure PAGI::FastAPI CPAN Map::Tube backend URL"
+                        class="inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer">
+                        <span id="routingEngineDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span id="routingEngineLabel">CPAN API: 127.0.0.1:5000</span>
+                    </button>
                     </div>
 
-                    <!-- Sample Quick Routes -->
-                    <div id="sampleRoutesContainer" class="mt-2.5 flex items-center gap-1.5 flex-wrap max-h-14 overflow-y-auto">
-                        <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">Try:</span>
-                    </div>
+                    <!-- Quick Sample Route Chips -->
+                    <div id="sampleRoutesContainer" class="mt-2.5 flex items-center gap-1.5 flex-wrap"></div>
                 </div>
 
-                <!-- Route Results Area -->
-                <div id="routeResultsArea" class="flex-1 overflow-y-auto p-3.5 sm:p-4 bg-slate-50/50">
-                    <!-- Default Empty / Welcome State -->
-                    <div id="routeEmptyState" class="h-full flex flex-col items-center justify-center text-center py-6 px-4">
+                <!-- Route Itinerary & Empty State -->
+                <div class="flex-1 overflow-y-auto p-4">
+                    <div id="routeEmptyState" class="h-full flex flex-col items-center justify-center text-center py-6">
                         <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-3">
                             <i data-lucide="compass" class="w-6 h-6"></i>
                         </div>
@@ -301,65 +293,75 @@
                         </p>
                     </div>
 
-                    <!-- Dynamic Itinerary Output -->
                     <div id="routeItinerary" class="hidden space-y-4">
-                        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1">
-                                    <i data-lucide="zap" class="w-3.5 h-3.5"></i> Optimal Graph Path
-                                </span>
-                                <span id="routeBadgeModule" class="text-[11px] font-mono-code text-slate-500">Map::Tube::London</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="routeEngineSourceBadge" class="text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1">
+                                <i data-lucide="zap" class="w-3.5 h-3.5"></i> Optimal Graph Path
+                            </span>
+                            <span id="routeBadgeModule" class="text-[11px] font-mono-code font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Map::Tube::London ↗</span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricStops" class="text-base font-extrabold text-slate-900">0</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Stops</div>
                             </div>
-                            <div class="grid grid-cols-3 gap-2 text-center">
-                                <div class="bg-slate-50 rounded-lg p-2">
-                                    <div id="metricStops" class="text-base font-extrabold text-slate-900">0</div>
-                                    <div class="text-[11px] text-slate-500 font-medium">Stops</div>
-                                </div>
-                                <div class="bg-slate-50 rounded-lg p-2">
-                                    <div id="metricTransfers" class="text-base font-extrabold text-slate-900">0</div>
-                                    <div class="text-[11px] text-slate-500 font-medium">Transfers</div>
-                                </div>
-                                <div class="bg-slate-50 rounded-lg p-2">
-                                    <div id="metricTime" class="text-base font-extrabold text-slate-900">0m</div>
-                                    <div class="text-[11px] text-slate-500 font-medium">Est. Time</div>
-                                </div>
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricTransfers" class="text-base font-extrabold text-slate-900">0</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Transfers</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-center">
+                                <div id="metricTime" class="text-base font-extrabold text-slate-900">0m</div>
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Est. Time</div>
                             </div>
                         </div>
 
-                        <div id="itinerarySteps" class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs"></div>
+                        <div id="itinerarySteps" class="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- TAB 2: LINES & STATIONS EXPLORER -->
-            <div id="panel-lines" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-50/40">
-                <div class="p-3.5 bg-white border-b border-slate-200 shrink-0">
+            <!-- TAB 2: LINES & NODES EXPLORER -->
+            <div id="panel-lines" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="p-3 border-b border-slate-100 bg-white shrink-0">
                     <div class="relative">
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="explorerSearch" oninput="filterExplorer(this.value)" placeholder="Filter lines or stations..."
-                            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
+                        <input type="text" id="linesFilterInput" oninput="filterExplorer(this.value)" placeholder="Filter lines or stations..."
+                            class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
                     </div>
                 </div>
-                <div id="linesExplorerList" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+                <div id="linesExplorerList" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50/40"></div>
             </div>
 
-            <!-- TAB 3: PERL / CPAN LIVE CODE GENERATOR -->
+            <!-- TAB 3: PERL / CPAN & CLI VIEWER -->
             <div id="panel-perl" class="hidden flex-1 flex flex-col overflow-hidden bg-slate-900 text-slate-100">
-                <div class="p-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0 gap-2">
-                    <div class="flex items-center gap-1.5">
-                        <button onclick="switchCodeSubTab('perl')" id="subtab-perl" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-white cursor-pointer">Perl Script</button>
-                        <button onclick="switchCodeSubTab('schema')" id="subtab-schema" class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">Parsed Graph Stats</button>
+                <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60 shrink-0">
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="subtab-perl" onclick="switchCodeSubTab('perl')"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-800 text-white cursor-pointer">Perl</button>
+                        <button type="button" id="subtab-cli" onclick="switchCodeSubTab('cli')"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">CLI & API</button>
+                        <button type="button" id="subtab-schema" onclick="switchCodeSubTab('schema')"
+                            class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer">Graph</button>
                     </div>
-                    <button onclick="copyPerlCode()" id="copyPerlBtn"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors cursor-pointer">
-                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <button type="button" onclick="copyPerlCode()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">
+                        <i data-lucide="copy" class="w-3 h-3"></i>
                         <span>Copy</span>
                     </button>
                 </div>
+
+                <!-- Subtab 1: Perl Script -->
                 <div id="perlCodeContainer" class="flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed">
                     <pre id="perlCodeBlock" class="whitespace-pre-wrap text-slate-200"></pre>
                 </div>
+
+                <!-- Subtab 2: Simulated Map::Tube CLI & $route->as_string Output -->
+                <div id="cliOutputContainer" class="hidden flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed space-y-3"></div>
+
+                <!-- Subtab 3: Graph Stats -->
                 <div id="schemaInspectorContainer" class="hidden flex-1 overflow-y-auto p-4 font-mono-code text-xs leading-relaxed space-y-3 text-slate-300"></div>
+
                 <div class="p-3.5 bg-slate-950/90 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between shrink-0">
                     <span>Install via <code class="text-emerald-400">cpanm</code></span>
                     <code id="cpanInstallCmd" class="bg-slate-900 px-2 py-1 rounded border border-slate-800 text-slate-200">cpanm Map::Tube::London</code>
@@ -374,19 +376,11 @@
             <div class="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-10 pointer-events-none flex flex-col gap-2 max-w-[calc(100%-1.25rem)] sm:max-w-[calc(100%-2rem)]">
                 <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-sm inline-flex items-center gap-2 sm:gap-3 pointer-events-auto">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                            <h1 id="mapNetworkTitle" class="text-xs sm:text-base font-extrabold text-slate-900 tracking-tight truncate">London Underground</h1>
-                            <span id="mapPluginBadge" class="text-[10px] sm:text-[11px] font-mono-code font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">JSON</span>
-                            <button onclick="refreshCurrentNetwork()" title="Refetch from GitHub" class="md:hidden inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer">
-                                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                            </button>
-                            <a id="mobileGithubBadge" href="https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json" target="_blank" rel="noopener noreferrer"
-                               class="xl:hidden inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-mono-code font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <span>GitHub Raw</span>
-                                <i data-lucide="external-link" class="w-3 h-3"></i>
-                            </a>
+                        <div class="flex items-center gap-2">
+                            <h1 id="mapNetworkTitle" class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">London Underground</h1>
+                            <span id="mapPluginBadge" class="text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">JSON</span>
                         </div>
-                        <p id="mapNetworkMeta" class="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5 truncate">Loading live graph from GitHub...</p>
+                        <p id="mapNetworkMeta" class="text-[10px] sm:text-[11px] text-slate-500 font-medium mt-0.5 truncate">Initializing transit graph...</p>
                     </div>
                 </div>
 
@@ -426,28 +420,28 @@
                 </button>
             </div>
 
-            <!-- Live Fetch Loading Overlay -->
+            <!-- Loading Overlay -->
             <div id="mapLoadingOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/80 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
                 <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-md flex items-center justify-center mb-3">
                     <i data-lucide="loader-2" class="w-6 h-6 text-blue-600 animate-spin"></i>
                 </div>
-                <h3 id="loadingTitle" class="text-sm font-extrabold text-slate-900">Fetching Live Map::Tube Data...</h3>
-                <p id="loadingSubtitle" class="text-xs font-mono-code text-slate-500 mt-1 max-w-md break-all">https://raw.githubusercontent.com/...</p>
+                <h3 id="loadingTitle" class="text-sm font-extrabold text-slate-900">Loading Map::Tube Network...</h3>
+                <p id="loadingSubtitle" class="text-xs font-mono-code text-slate-500 mt-1 max-w-md break-all">PAGI::FastAPI backend</p>
             </div>
 
-            <!-- Network Fetch Error Fallback Overlay -->
+            <!-- Error Fallback Overlay -->
             <div id="mapErrorOverlay" class="hidden absolute inset-0 z-30 bg-slate-50/90 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center">
                 <div class="bg-white border border-rose-200 rounded-2xl p-6 max-w-md shadow-lg space-y-3">
                     <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-                        <i data-lucide="wifi-off" class="w-6 h-6"></i>
+                        <i data-lucide="alert-circle" class="w-6 h-6"></i>
                     </div>
-                    <h3 class="text-sm font-extrabold text-slate-900">Unable to Reach GitHub Raw Endpoint</h3>
+                    <h3 class="text-sm font-extrabold text-slate-900">Schema Load Error</h3>
                     <p id="errorDetailText" class="text-xs text-slate-500 leading-relaxed">
-                        Could not download the live map file. You can retry the fetch or paste a raw Map::Tube JSON/XML schema directly.
+                        Could not load the map schema. Retry or paste a Map::Tube JSON/XML schema directly.
                     </p>
                     <div class="flex items-center justify-center gap-2 pt-2">
                         <button onclick="refreshCurrentNetwork()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer">
-                            Retry Fetch
+                            Retry
                         </button>
                         <button onclick="openCustomRepoModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
                             Paste JSON / XML
@@ -532,17 +526,71 @@
         <span id="toastMessage">Copied to clipboard</span>
     </div>
 
-    <!-- Custom GitHub Repo / Raw JSON & XML Loader Modal -->
+    <!-- Live CPAN Backend API Configuration Modal -->
+    <div id="apiConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="server" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">CPAN Map::Tube PAGI::FastAPI Backend</h3>
+                        <p class="text-xs text-slate-500">Connect to your Perl Map::Tube service on manwar.org</p>
+                    </div>
+                </div>
+                <button onclick="closeApiConfigModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs">
+                <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                    <div>
+                        <div class="font-bold text-slate-900">Query PAGI::FastAPI Backend</div>
+                        <div class="text-[11px] text-slate-500">Calls <code class="font-mono-code">get_shortest_route()</code> on your server and falls back to local graph data if unreachable.</div>
+                    </div>
+                    <input type="checkbox" id="useRemoteApiCheckbox" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                </label>
+
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1.5">Route Endpoint URL</label>
+                    <input type="url" id="remoteApiUrlInput" value="http://127.0.0.1:5000/api/map-tube/route"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono-code text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500">
+                    <div class="mt-2 flex items-center gap-2 flex-wrap">
+                        <button type="button" onclick="document.getElementById('remoteApiUrlInput').value='http://127.0.0.1:5000/api/map-tube/route'"
+                            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono-code text-[11px] cursor-pointer">
+                            Local (127.0.0.1:5000)
+                        </button>
+                        <button type="button" onclick="document.getElementById('remoteApiUrlInput').value='https://manwar.org/api/map-tube/route'"
+                            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono-code text-[11px] cursor-pointer">
+                            Production (manwar.org)
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                        Query format sent: <code class="font-mono-code bg-slate-100 px-1 rounded">?map=London&amp;from=Paddington&amp;to=Bank</code>.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button onclick="saveApiConfig()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl cursor-pointer">
+                        Save & Apply
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paste Raw JSON & XML Loader Modal -->
     <div id="customRepoModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full shadow-2xl overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-                        <i data-lucide="git-branch" class="w-4 h-4"></i>
+                        <i data-lucide="file-code-2" class="w-4 h-4"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-extrabold text-slate-900">Load Any Map::Tube Schema</h3>
-                        <p class="text-xs text-slate-500">Fetch directly from GitHub or paste raw JSON / XML</p>
+                        <h3 class="text-base font-extrabold text-slate-900">Paste Map::Tube JSON or XML Schema</h3>
+                        <p class="text-xs text-slate-500">Load any local or pasted Map::Tube schema without external GitHub fetches</p>
                     </div>
                 </div>
                 <button onclick="closeCustomRepoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
@@ -551,30 +599,15 @@
             </div>
             <div class="p-6 space-y-4 text-xs">
                 <div>
-                    <label class="block font-bold text-slate-800 mb-1.5">GitHub File URL (blob or raw.githubusercontent.com)</label>
-                    <div class="flex gap-2">
-                        <input type="url" id="customUrlInput" placeholder="https://github.com/manwar/Map-Tube-Leipzig/blob/master/share/leipzig-map.xml"
-                            class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono-code text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
-                        <button onclick="loadFromCustomUrl()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shrink-0 cursor-pointer">
-                            Fetch Live
-                        </button>
-                    </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Automatically converts <code class="text-slate-600">github.com/.../blob/...</code> URLs into raw GitHub endpoints.</p>
-                </div>
-
-                <div class="relative flex items-center py-1">
-                    <div class="grow border-t border-slate-200"></div>
-                    <span class="shrink mx-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Or Paste Raw Schema</span>
-                    <div class="grow border-t border-slate-200"></div>
-                </div>
-
-                <div>
                     <label class="block font-bold text-slate-800 mb-1.5">Map::Tube JSON or XML Content</label>
-                    <textarea id="customRawTextarea" rows="6" placeholder='{"name":"Custom Metro","lines":{"line":[...]},"stations":{"station":[...]}} or <tube name="...">...</tube>'
+                    <textarea id="customRawTextarea" rows="8" placeholder='{"name":"Custom Metro","lines":{"line":[...]},"stations":{"station":[...]}} or <tube name="...">...</tube>'
                         class="w-full p-3 bg-slate-900 text-slate-100 border border-slate-700 rounded-xl font-mono-code text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-                    <div class="mt-2.5 flex justify-end">
+                    <div class="mt-3 flex justify-end gap-2">
+                        <button onclick="closeCustomRepoModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl cursor-pointer">
+                            Cancel
+                        </button>
                         <button onclick="loadFromPastedSchema()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl cursor-pointer">
-                            Parse & Render Pasted Map
+                            Parse & Render Schema
                         </button>
                     </div>
                 </div>
@@ -589,8 +622,8 @@
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">M::T</div>
                     <div>
-                        <h3 class="text-base font-extrabold text-slate-900">About Map::Tube Live Explorer</h3>
-                        <p class="text-xs text-slate-500">Direct GitHub Schema Ingestion & Topological Cartography</p>
+                        <h3 class="text-base font-extrabold text-slate-900">About Map::Tube Explorer</h3>
+                        <p class="text-xs text-slate-500">PAGI::FastAPI CPAN Backend & Topological Cartography</p>
                     </div>
                 </div>
                 <button onclick="closeInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
@@ -599,20 +632,20 @@
             </div>
             <div class="p-6 space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed max-h-[70vh] overflow-y-auto">
                 <p>
-                    This interactive web explorer fetches the official <strong class="text-slate-900">Map::Tube</strong> JSON and XML network definitions straight from <strong class="text-slate-900">Mohammad Sajid Anwar's</strong> GitHub repositories (<code class="font-mono-code text-xs bg-slate-100 px-1 rounded">share/*-map.{json,xml}</code>).
+                    This explorer pairs with your <strong class="text-slate-900">PAGI::FastAPI</strong> Perl service on <code class="font-mono-code text-xs bg-slate-100 px-1 rounded">manwar.org</code> backed by <strong class="text-slate-900">Map::Tube::*</strong> CPAN modules, without fetching map data from GitHub.
                 </p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
-                            <i data-lucide="file-code-2" class="w-4 h-4 text-blue-600"></i> Native JSON & XML Parser
+                            <i data-lucide="server" class="w-4 h-4 text-emerald-600"></i> PAGI::FastAPI Routing
                         </div>
-                        <p class="text-xs text-slate-500">Parses <code class="font-mono-code">station</code> IDs, multi-line comma lists, <code class="font-mono-code">:order</code> sequence indices, <code class="font-mono-code">link</code> adjacencies, and <code class="font-mono-code">other_link</code> walking interchanges.</p>
+                        <p class="text-xs text-slate-500">Sends <code class="font-mono-code">?map=...&amp;from=...&amp;to=...</code> to your CPAN backend (<code class="font-mono-code">get_shortest_route()</code>) with instant local graph fallback.</p>
                     </div>
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                         <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
-                            <i data-lucide="cpu" class="w-4 h-4 text-emerald-600"></i> Auto-Schematic Layout
+                            <i data-lucide="file-code-2" class="w-4 h-4 text-blue-600"></i> Built-In & Pasted Schemas
                         </div>
-                        <p class="text-xs text-slate-500">Since Map::Tube files store pure graph topology without coordinates, a deterministic force-directed + octilinear solver synthesizes the schematic map in real time.</p>
+                        <p class="text-xs text-slate-500">Includes local seed networks for each city and supports pasting raw <code class="font-mono-code">Map::Tube</code> JSON or XML schemas directly.</p>
                     </div>
                 </div>
                 <div class="bg-slate-900 text-slate-200 rounded-xl p-3.5 font-mono-code text-xs">
@@ -637,16 +670,15 @@
 
     <script>
         // =========================================================================
-        // 1. LIVE GITHUB MAP::TUBE SOURCES (manwar/Map-Tube-*)
+        // 1. LOCAL / CPAN NETWORK DEFINITIONS (NO GITHUB FETCHING)
         // =========================================================================
-        const LIVE_SOURCES = {
+        const NETWORK_SOURCES = {
             london: {
                 id: 'london',
                 name: 'London Underground',
                 module: 'Map::Tube::London',
-                repo: 'manwar/Map-Tube-London',
-                githubUrl: 'https://github.com/manwar/Map-Tube-London/blob/master/share/london-map.json',
-                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-London/master/share/london-map.json',
+                cliMap: 'London',
+                sourceLabel: '127.0.0.1:5000/api/map-tube',
                 format: 'JSON',
                 flag: '🇬🇧',
                 preferredSamples: [
@@ -659,73 +691,164 @@
                 id: 'delhi',
                 name: 'Delhi Metro',
                 module: 'Map::Tube::Delhi',
-                repo: 'manwar/Map-Tube-Delhi',
-                githubUrl: 'https://github.com/manwar/Map-Tube-Delhi/blob/master/share/delhi-map.json',
-                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Delhi/master/share/delhi-map.json',
+                cliMap: 'Delhi',
+                sourceLabel: '127.0.0.1:5000/api/map-tube',
                 format: 'JSON',
                 flag: '🇮🇳',
                 preferredSamples: [
                     ['New Delhi', 'Hauz Khas'],
-                    ['Kashmere Gate', 'Rajiv Chowk'],
-                    ['Dwarka Sector 21', 'Noida City Centre']
+                    ['Kashmere Gate', 'Rajiv Chowk']
                 ]
             },
             kolkatta: {
                 id: 'kolkatta',
                 name: 'Kolkata Metro',
                 module: 'Map::Tube::Kolkatta',
-                repo: 'manwar/Map-Tube-Kolkatta',
-                githubUrl: 'https://github.com/manwar/Map-Tube-Kolkatta/blob/master/share/kolkatta-map.json',
-                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Kolkatta/master/share/kolkatta-map.json',
+                cliMap: 'Kolkatta',
+                sourceLabel: '127.0.0.1:5000/api/map-tube',
                 format: 'JSON',
                 flag: '🇮🇳',
                 preferredSamples: [
                     ['Dakshineswar', 'Kavi Subhash'],
-                    ['Dum Dum', 'Esplanade'],
-                    ['Howrah Maidan', 'Salt Lake Sector V']
+                    ['Dum Dum', 'Esplanade']
                 ]
             },
             barcelona: {
                 id: 'barcelona',
                 name: 'Barcelona Metro',
                 module: 'Map::Tube::Barcelona',
-                repo: 'manwar/Map-Tube-Barcelona',
-                githubUrl: 'https://github.com/manwar/Map-Tube-Barcelona/blob/master/share/barcelona-map.xml',
-                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Barcelona/master/share/barcelona-map.xml',
+                cliMap: 'Barcelona',
+                sourceLabel: '127.0.0.1:5000/api/map-tube',
                 format: 'XML',
                 flag: '🇪🇸',
                 preferredSamples: [
                     ['Sants Estació', 'Sagrada Família'],
-                    ['Catalunya', 'Barceloneta'],
-                    ['Diagonal', 'Espanya']
+                    ['Catalunya', 'Diagonal']
                 ]
             },
             madrid: {
                 id: 'madrid',
                 name: 'Madrid Metro',
                 module: 'Map::Tube::Madrid',
-                repo: 'manwar/Map-Tube-Madrid',
-                githubUrl: 'https://github.com/manwar/Map-Tube-Madrid/blob/master/share/madrid-map.json',
-                rawUrl: 'https://raw.githubusercontent.com/manwar/Map-Tube-Madrid/master/share/madrid-map.json',
+                cliMap: 'Madrid',
+                sourceLabel: '127.0.0.1:5000/api/map-tube',
                 format: 'JSON',
                 flag: '🇪🇸',
                 preferredSamples: [
                     ['Sol', 'Atocha'],
-                    ['Nuevos Ministerios', 'Moncloa'],
-                    ['Plaza de Castilla', 'Príncipe Pío']
+                    ['Nuevos Ministerios', 'Moncloa']
                 ]
             }
         };
 
-        // Fallback transit color palette when a Map::Tube line omits a color attribute
         const TRANSIT_PALETTE = [
             '#E32017', '#0098D4', '#00782A', '#B36305', '#9B0056',
             '#FF9500', '#7C3AED', '#0D9488', '#2563EB', '#DB2777',
             '#65A30D', '#D97706', '#4F46E5', '#DC2626', '#059669'
         ];
 
-        // In-memory cache of parsed & laid-out networks so switching cities is instant
         const NETWORK_CACHE = {};
+
+        const BUILTIN_NETWORK_SCHEMAS = {
+            london: {
+                name: 'London Underground',
+                lines: {
+                    line: [
+                        { id: 'central', name: 'Central', color: '#DC241F' },
+                        { id: 'victoria', name: 'Victoria', color: '#0098D4' },
+                        { id: 'northern', name: 'Northern', color: '#111827' },
+                        { id: 'bakerloo', name: 'Bakerloo', color: '#B36305' }
+                    ]
+                },
+                stations: {
+                    station: [
+                        { id: '1', name: 'Paddington', line: 'Bakerloo:1', link: '2' },
+                        { id: '2', name: 'Baker Street', line: 'Bakerloo:2', link: '1,3' },
+                        { id: '3', name: 'Oxford Circus', line: 'Bakerloo:3,Victoria:2,Central:2', link: '2,4,5,7' },
+                        { id: '4', name: 'Green Park', line: 'Victoria:3', link: '3,6' },
+                        { id: '5', name: 'Bank', line: 'Central:3,Northern:2', link: '3,6' },
+                        { id: '6', name: 'Waterloo', line: 'Victoria:4,Northern:3,Bakerloo:4', link: '4,5' },
+                        { id: '7', name: "King's Cross St. Pancras", line: 'Victoria:1', link: '3' },
+                        { id: '8', name: 'Victoria', line: 'Victoria:5', link: '6' }
+                    ]
+                }
+            },
+            delhi: {
+                name: 'Delhi Metro',
+                lines: {
+                    line: [
+                        { id: 'yellow', name: 'Yellow Line', color: '#EAB308' },
+                        { id: 'blue', name: 'Blue Line', color: '#2563EB' },
+                        { id: 'violet', name: 'Violet Line', color: '#7C3AED' }
+                    ]
+                },
+                stations: {
+                    station: [
+                        { id: '1', name: 'Kashmere Gate', line: 'Yellow Line:1,Violet Line:1', link: '2,5' },
+                        { id: '2', name: 'New Delhi', line: 'Yellow Line:2', link: '1,3' },
+                        { id: '3', name: 'Rajiv Chowk', line: 'Yellow Line:3,Blue Line:2', link: '2,4,6' },
+                        { id: '4', name: 'Hauz Khas', line: 'Yellow Line:4', link: '3' },
+                        { id: '5', name: 'Mandi House', line: 'Blue Line:3,Violet Line:2', link: '1,6' },
+                        { id: '6', name: 'Dwarka Sector 21', line: 'Blue Line:1', link: '3,5' }
+                    ]
+                }
+            },
+            kolkatta: {
+                name: 'Kolkata Metro',
+                lines: {
+                    line: [
+                        { id: 'blue', name: 'North-South Line', color: '#2563EB' },
+                        { id: 'green', name: 'East-West Line', color: '#059669' }
+                    ]
+                },
+                stations: {
+                    station: [
+                        { id: '1', name: 'Dakshineswar', line: 'North-South Line:1', link: '2' },
+                        { id: '2', name: 'Dum Dum', line: 'North-South Line:2', link: '1,3' },
+                        { id: '3', name: 'Esplanade', line: 'North-South Line:3,East-West Line:2', link: '2,4,5' },
+                        { id: '4', name: 'Kavi Subhash', line: 'North-South Line:4', link: '3' },
+                        { id: '5', name: 'Howrah Maidan', line: 'East-West Line:1', link: '3,6' },
+                        { id: '6', name: 'Salt Lake Sector V', line: 'East-West Line:3', link: '5' }
+                    ]
+                }
+            },
+            barcelona: {
+                name: 'Barcelona Metro',
+                lines: {
+                    line: [
+                        { id: 'l1', name: 'L1', color: '#DC2626' },
+                        { id: 'l3', name: 'L3', color: '#16A34A' },
+                        { id: 'l5', name: 'L5', color: '#2563EB' }
+                    ]
+                },
+                stations: {
+                    station: [
+                        { id: '1', name: 'Sants Estació', line: 'L3:1,L5:1', link: '2,4' },
+                        { id: '2', name: 'Catalunya', line: 'L1:2,L3:2', link: '1,3,5' },
+                        { id: '3', name: 'Diagonal', line: 'L3:3,L5:2', link: '2,4' },
+                        { id: '4', name: 'Sagrada Família', line: 'L5:3', link: '1,3' },
+                        { id: '5', name: 'Barceloneta', line: 'L4:1', link: '2' }
+                    ]
+                }
+            },
+            madrid: {
+                name: 'Madrid Metro',
+                lines: {
+                    line: [
+                        { id: 'l1', name: 'Linea 1', color: '#0284C7' },
+                        { id: 'l6', name: 'Linea 6', color: '#64748B' }
+                    ]
+                },
+                stations: {
+                    station: [
+                        { id: '1', name: 'Sol', line: 'Linea 1:1', link: '2' },
+                        { id: '2', name: 'Atocha', line: 'Linea 1:2,Linea 6:3', link: '1,3' },
+                        { id: '3', name: 'Nuevos Ministerios', line: 'Linea 6:2', link: '2,4' },
+                        { id: '4', name: 'Moncloa', line: 'Linea 6:1', link: '3' }
+                    ]
+                }
+            }
+        };
 
         // =========================================================================
         // 2. APPLICATION STATE
@@ -738,9 +861,14 @@
             activeRoute: null,
             highlightedLineId: null,
             selectedPopoverStation: null,
-            layoutMode: 'organic', // 'organic' | 'octilinear'
+            layoutMode: 'organic',
             showAllLabels: false,
             mobileSidebarOpen: true,
+            codeSubTab: 'perl',
+            useRemoteApi: true,
+            remoteApiUrl: 'http://127.0.0.1:5000/api/map-tube/route',
+            lastRouteBackend: 'local',
+            lastRawApiResponse: null,
             zoom: 1,
             panX: 0,
             panY: 0,
@@ -1131,9 +1259,8 @@
                 id: sourceMeta.id || 'custom',
                 name: sourceMeta.name || rawData.name || 'Map::Tube Network',
                 module: sourceMeta.module || 'Map::Tube',
-                repo: sourceMeta.repo || 'Custom Schema',
-                githubUrl: sourceMeta.githubUrl || '',
-                rawUrl: sourceMeta.rawUrl || '',
+                cliMap: sourceMeta.cliMap || 'London',
+                sourceLabel: sourceMeta.sourceLabel || 'Local Schema',
                 format: detectedFormat,
                 flag: sourceMeta.flag || '🚇',
                 preferredSamples: sourceMeta.preferredSamples || [],
@@ -1181,12 +1308,10 @@
             const depthMap = new Map();
             const queue = [rootNode.id];
             depthMap.set(rootNode.id, 0);
-            const components = [];
 
             while (queue.length > 0) {
                 const currId = queue.shift();
                 const currDepth = depthMap.get(currId);
-                components.push(currId);
                 (adj.get(currId) || []).forEach(nextId => {
                     if (!depthMap.has(nextId)) {
                         depthMap.set(nextId, currDepth + 1);
@@ -1315,17 +1440,8 @@
         }
 
         // =========================================================================
-        // 5. LIVE GITHUB FETCHING & CUSTOM SCHEMA LOADING
+        // 5. LOCAL & CPAN BACKEND NETWORK LOADING (ZERO GITHUB REQUESTS)
         // =========================================================================
-        function convertGithubBlobToRaw(urlStr) {
-            const trimmed = String(urlStr || '').trim();
-            const blobMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
-            if (blobMatch) {
-                return `https://raw.githubusercontent.com/${blobMatch[1]}/${blobMatch[2]}/${blobMatch[3]}`;
-            }
-            return trimmed;
-        }
-
         function setLoadingOverlay(visible, title = '', subtitle = '') {
             const overlay = document.getElementById('mapLoadingOverlay');
             if (title) document.getElementById('loadingTitle').textContent = title;
@@ -1339,8 +1455,40 @@
             overlay.classList.toggle('hidden', !visible);
         }
 
+        function getBackendBaseUrl() {
+            const url = String(state.remoteApiUrl || '').trim();
+            return url.replace(/\/route(?:\?.*)?$/, '') || 'http://127.0.0.1:5000/api/map-tube';
+        }
+
+        async function tryFetchNetworkFromBackend(source) {
+            if (!state.useRemoteApi) return null;
+            const base = getBackendBaseUrl();
+            const mapUrl = `${base}/map?map=${encodeURIComponent(source.cliMap || source.id)}`;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+            try {
+                const resp = await fetch(mapUrl, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    signal: controller.signal
+                });
+                clearTimeout(timeoutId);
+                if (!resp.ok) return null;
+                const data = await resp.json();
+                if (!data || (!data.stations && !data.lines)) return null;
+                return parseMapTubeRawContent(JSON.stringify(data), {
+                    ...source,
+                    sourceLabel: `${base.replace(/^https?:\/\//, '')} (Live)`
+                });
+            } catch (_err) {
+                clearTimeout(timeoutId);
+                return null;
+            }
+        }
+
         async function loadNetwork(cityId, forceRefresh = false) {
-            const source = LIVE_SOURCES[cityId];
+            const source = NETWORK_SOURCES[cityId];
             if (!source) return;
 
             state.cityId = cityId;
@@ -1361,86 +1509,34 @@
                 return;
             }
 
-            setLoadingOverlay(true, `Fetching ${source.name}...`, source.rawUrl);
-            try {
-                const resp = await fetch(source.rawUrl, { cache: forceRefresh ? 'reload' : 'default' });
-                if (!resp.ok) {
-                    throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-                }
-                const rawText = await resp.text();
-                const network = parseMapTubeRawContent(rawText, source);
-                NETWORK_CACHE[cityId] = network;
-                setLoadingOverlay(false);
-                activateNetwork(network);
-            } catch (err) {
-                console.error('Map::Tube fetch/parse error:', err);
-                setLoadingOverlay(false);
-                setErrorOverlay(
-                    true,
-                    `Failed to fetch ${source.rawUrl} (${err.message}). Check your connection or paste the raw Map::Tube JSON/XML directly.`
+            setLoadingOverlay(true, `Loading ${source.name}...`, `CPAN Backend: ${getBackendBaseUrl()}`);
+
+            let network = await tryFetchNetworkFromBackend(source);
+            if (!network && BUILTIN_NETWORK_SCHEMAS[cityId]) {
+                network = parseMapTubeRawContent(
+                    JSON.stringify(BUILTIN_NETWORK_SCHEMAS[cityId]),
+                    { ...source, sourceLabel: 'CPAN Seed Schema' }
                 );
             }
+
+            setLoadingOverlay(false);
+
+            if (!network) {
+                setErrorOverlay(true, `Could not load ${source.name} schema.`);
+                return;
+            }
+
+            NETWORK_CACHE[cityId] = network;
+            activateNetwork(network);
         }
 
         async function refreshCurrentNetwork() {
-            if (state.cityId === 'custom' && NETWORK_CACHE.custom && NETWORK_CACHE.custom.rawUrl) {
-                await fetchCustomUrl(NETWORK_CACHE.custom.rawUrl, true);
-            } else if (LIVE_SOURCES[state.cityId]) {
+            if (state.cityId === 'custom' && NETWORK_CACHE.custom) {
+                activateNetwork(NETWORK_CACHE.custom);
+                showToast('Reloaded pasted schema');
+            } else if (NETWORK_SOURCES[state.cityId]) {
                 await loadNetwork(state.cityId, true);
             }
-        }
-
-        async function fetchCustomUrl(inputUrl, isRefresh = false) {
-            const rawUrl = convertGithubBlobToRaw(inputUrl);
-            if (!rawUrl) return;
-
-            closeCustomRepoModal();
-            setErrorOverlay(false);
-            setLoadingOverlay(true, 'Fetching Custom Map::Tube Schema...', rawUrl);
-
-            try {
-                const resp = await fetch(rawUrl, { cache: isRefresh ? 'reload' : 'default' });
-                if (!resp.ok) {
-                    throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-                }
-                const rawText = await resp.text();
-                const fileName = rawUrl.split('/').pop() || 'custom-map';
-                const repoMatch = rawUrl.match(/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\//);
-                const repoLabel = repoMatch ? repoMatch[1] : fileName;
-
-                const network = parseMapTubeRawContent(rawText, {
-                    id: 'custom',
-                    name: fileName.replace(/-map\.(json|xml)$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) || 'Custom Map::Tube',
-                    module: 'Map::Tube::Custom',
-                    repo: repoLabel,
-                    githubUrl: inputUrl,
-                    rawUrl,
-                    flag: '🌐'
-                });
-
-                state.cityId = 'custom';
-                NETWORK_CACHE.custom = network;
-                document.getElementById('citySelector').value = 'custom';
-                syncHeaderMetadata(network);
-                setLoadingOverlay(false);
-                activateNetwork(network);
-                showToast(`Loaded ${network.stationList.length} stations from ${repoLabel}`);
-            } catch (err) {
-                setLoadingOverlay(false);
-                setErrorOverlay(
-                    true,
-                    `Could not load ${rawUrl} (${err.message}). Verify the raw GitHub URL or paste the JSON/XML schema manually.`
-                );
-            }
-        }
-
-        function loadFromCustomUrl() {
-            const url = document.getElementById('customUrlInput').value;
-            if (!url.trim()) {
-                showToast('Please enter a GitHub file URL');
-                return;
-            }
-            fetchCustomUrl(url.trim(), false);
         }
 
         function loadFromPastedSchema() {
@@ -1455,7 +1551,8 @@
                 const network = parseMapTubeRawContent(rawText, {
                     id: 'custom',
                     module: 'Map::Tube::Custom',
-                    repo: 'Pasted Schema',
+                    cliMap: 'Custom',
+                    sourceLabel: 'Pasted Schema',
                     flag: '📋'
                 });
                 state.cityId = 'custom';
@@ -1481,17 +1578,9 @@
         function syncHeaderMetadata(source) {
             document.getElementById('cityFlag').textContent = source.flag || '🚇';
             document.getElementById('mapNetworkTitle').textContent = source.name;
-            document.getElementById('mapPluginBadge').textContent = source.format || 'JSON';
-            document.getElementById('liveRepoLabel').textContent = source.repo || 'manwar/Map-Tube';
-            const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            document.getElementById('liveTimestamp').textContent = `• Synced ${nowStr}`;
-
-            const ghLink = document.getElementById('liveGithubLink');
-            const mobGhLink = document.getElementById('mobileGithubBadge');
-            if (source.githubUrl) {
-                ghLink.href = source.githubUrl;
-                mobGhLink.href = source.githubUrl;
-            }
+            document.getElementById('mapPluginBadge').textContent = source.format || 'CPAN';
+            document.getElementById('liveRepoLabel').textContent = source.sourceLabel || '127.0.0.1:5000/api/map-tube';
+            document.getElementById('liveTimestamp').textContent = '• PAGI::FastAPI';
 
             const cpanSlug = (source.module || 'Map::Tube').replace(/::/g, '::');
             document.getElementById('metacpanLink').href = `https://metacpan.org/pod/${cpanSlug}`;
@@ -1502,7 +1591,6 @@
             applyNodeCoordinatesForMode(network);
             document.getElementById('mapNetworkMeta').textContent =
                 `${network.orderedLines.length} Lines • ${network.stationList.length} Stations • ${network.edges.length} Graph Links`;
-            document.getElementById('stationCountHint').textContent = `${network.stationList.length} stations`;
             document.getElementById('activeLineBanner').classList.add('hidden');
             document.getElementById('activeLineBanner').classList.remove('flex');
             closeStationPopover();
@@ -1517,161 +1605,138 @@
         }
 
         // =========================================================================
-        // 6. POPULATE UI CONTROLS & EXPLORER
+        // 7. SHORTEST PATH ROUTING ENGINE (PAGI::FastAPI CPAN BACKEND + LOCAL DIJKSTRA)
         // =========================================================================
-        function populateStationDatalist(network) {
-            const datalist = document.getElementById('stationsList');
-            datalist.innerHTML = '';
-            const sortedNames = network.stationList.map(s => s.name).sort((a, b) => a.localeCompare(b));
-            sortedNames.forEach(name => {
-                const opt = document.createElement('option');
-                opt.value = name;
-                datalist.appendChild(opt);
-            });
-        }
+        function buildRouteObjectFromStationIds(network, stationIds, backendSource = 'local') {
+            if (!Array.isArray(stationIds) || stationIds.length === 0) return null;
 
-        function populateSampleRoutes(network) {
-            const container = document.getElementById('sampleRoutesContainer');
-            container.innerHTML = '<span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">Try:</span>';
+            const legs = [];
+            for (let i = 0; i < stationIds.length - 1; i++) {
+                const uId = stationIds[i];
+                const vId = stationIds[i + 1];
+                const uNode = network.stations[uId];
+                const vNode = network.stations[vId];
 
-            const pairs = [];
-            (network.preferredSamples || []).forEach(([a, b]) => {
-                if (network.stationsByName[a] && network.stationsByName[b] && a !== b) {
-                    pairs.push([a, b]);
-                }
-            });
+                let lineObj = null;
+                const lastLeg = legs[legs.length - 1];
+                const shared = (uNode && vNode)
+                    ? uNode.lineIds.filter(lid => vNode.lineIds.includes(lid) && network.lines[lid])
+                    : [];
 
-            if (pairs.length < 2 && network.stationList.length >= 2) {
-                const hubs = network.stationList.filter(s => s.isHub);
-                const pool = hubs.length >= 2 ? hubs : network.stationList;
-                for (let i = 0; i < Math.min(3, pool.length - 1); i++) {
-                    const stA = pool[i];
-                    const stB = pool[pool.length - 1 - i];
-                    if (stA && stB && stA.name !== stB.name) {
-                        pairs.push([stA.name, stB.name]);
+                if (lastLeg && shared.includes(lastLeg.lineId)) {
+                    // Stay on the current line if this hop is on it too (avoids phantom transfers)
+                    lineObj = network.lines[lastLeg.lineId];
+                } else if (shared.length) {
+                    // Look ahead: pick the shared line that carries us furthest along the route
+                    let best = shared[0];
+                    let bestRun = -1;
+                    shared.forEach(lid => {
+                        let run = 0;
+                        for (let j = i + 2; j < stationIds.length; j++) {
+                            const s = network.stations[stationIds[j]];
+                            if (s && s.lineIds.includes(lid)) run++; else break;
+                        }
+                        if (run > bestRun) { bestRun = run; best = lid; }
+                    });
+                    lineObj = network.lines[best];
+                } else {
+                    const edgeKey = uId < vId ? `${uId}__${vId}` : `${vId}__${uId}`;
+                    const knownEdge = network.edgeMap.get(edgeKey);
+                    if (knownEdge && network.lines[knownEdge.lineId]) {
+                        lineObj = network.lines[knownEdge.lineId];
+                    } else if (uNode || vNode) {
+                        const pickedId = (uNode && uNode.lineIds[0]) || (vNode && vNode.lineIds[0]);
+                        lineObj = network.lines[pickedId];
                     }
+                }
+                if (!lineObj) {
+                    lineObj = network.orderedLines[0] || { id: 'default', name: 'Transit Line', color: '#2563EB' };
+                }
+
+                if (lastLeg && lastLeg.lineId === lineObj.id) {
+                    lastLeg.stationIds.push(vId);
+                } else {
+                    legs.push({
+                        lineId: lineObj.id,
+                        lineName: lineObj.name,
+                        color: lineObj.color,
+                        stationIds: [uId, vId]
+                    });
                 }
             }
 
-            pairs.slice(0, 3).forEach(([from, to]) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 px-2 py-1 rounded-md border border-slate-200/70 transition-colors cursor-pointer truncate max-w-[165px]';
-                btn.textContent = `${from} → ${to}`;
-                btn.onclick = () => {
-                    document.getElementById('fromInput').value = from;
-                    document.getElementById('toInput').value = to;
-                    state.fromStation = from;
-                    state.toStation = to;
-                    calculateRoute();
-                };
-                container.appendChild(btn);
-            });
+            const stops = Math.max(0, stationIds.length - 1);
+            const transfers = Math.max(0, legs.length - 1);
+            const estimatedMinutes = Math.max(2, stops * 2 + transfers * 4);
+
+            return {
+                stationIds,
+                legs,
+                stops,
+                transfers,
+                estimatedMinutes,
+                backendSource
+            };
         }
 
-        function renderLegend(network) {
-            const legend = document.getElementById('mapLegend');
-            legend.innerHTML = '';
+        async function fetchRemoteCpanRoute(network, startName, endName) {
+            if (!state.useRemoteApi || !state.remoteApiUrl) return null;
+            if (network.id === 'custom') return null;
 
-            network.orderedLines.forEach(line => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                const isDimmed = state.highlightedLineId && state.highlightedLineId !== line.id;
-                btn.className = `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                    state.highlightedLineId === line.id
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80'
-                } ${isDimmed ? 'opacity-40' : 'opacity-100'}`;
-                btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${line.color}"></span><span>${escapeHtml(line.name)}</span>`;
-                btn.onclick = () => toggleLineHighlight(line.id);
-                legend.appendChild(btn);
-            });
-        }
+            const url = new URL(state.remoteApiUrl);
+            url.searchParams.set('map', network.cliMap || 'London');
+            url.searchParams.set('from', startName);
+            url.searchParams.set('to', endName);
 
-        function renderLinesExplorer(network, filterText = '') {
-            const container = document.getElementById('linesExplorerList');
-            container.innerHTML = '';
-            const q = filterText.trim().toLowerCase();
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4500);
 
-            network.orderedLines.forEach(line => {
-                const matchingStations = q
-                    ? line.stations.filter(stName => stName.toLowerCase().includes(q) || line.name.toLowerCase().includes(q))
-                    : line.stations;
-
-                if (q && matchingStations.length === 0) return;
-
-                const card = document.createElement('div');
-                card.className = 'bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs';
-
-                const header = document.createElement('div');
-                header.className = 'px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white hover:bg-slate-50 cursor-pointer';
-                header.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${line.color}"></span>
-                        <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(line.name)}</span>
-                        <span class="text-[11px] font-mono-code text-slate-400 shrink-0">(${line.stations.length})</span>
-                    </div>
-                    <button type="button" class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                        state.highlightedLineId === line.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }">
-                        ${state.highlightedLineId === line.id ? 'Highlighted' : 'Highlight'}
-                    </button>
-                `;
-
-                const body = document.createElement('div');
-                body.className = q ? 'px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/40 space-y-1' : 'hidden px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/40 space-y-1';
-
-                matchingStations.forEach(stName => {
-                    const stObj = network.stationsByName[stName];
-                    const row = document.createElement('div');
-                    row.className = 'flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-white text-xs';
-                    row.innerHTML = `
-                        <span class="font-medium text-slate-700 truncate pr-2">${escapeHtml(stName)}${stObj && stObj.isHub ? ' <span class="text-[10px] font-semibold text-blue-600">• Hub</span>' : ''}</span>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="quickPickStation('from', ${JSON.stringify(stName)})" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">From</button>
-                            <button type="button" onclick="quickPickStation('to', ${JSON.stringify(stName)})" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer">To</button>
-                        </div>
-                    `;
-                    body.appendChild(row);
+            try {
+                const resp = await fetch(url.toString(), {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    signal: controller.signal
                 });
+                clearTimeout(timeoutId);
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
 
-                header.onclick = (e) => {
-                    if (e.target.tagName === 'BUTTON') {
-                        toggleLineHighlight(line.id);
-                        renderLinesExplorer(network, document.getElementById('explorerSearch').value);
-                    } else {
-                        body.classList.toggle('hidden');
-                    }
-                };
+                const payload = await resp.json();
+                state.lastRawApiResponse = payload;
 
-                card.appendChild(header);
-                card.appendChild(body);
-                container.appendChild(card);
-            });
-        }
+                let rawNames = [];
+                if (Array.isArray(payload.nodes)) {
+                    rawNames = payload.nodes.map(n => (typeof n === 'object' ? (n.name || '') : String(n)));
+                } else if (typeof payload.route === 'string') {
+                    rawNames = payload.route.split(/\s*->\s*/);
+                } else if (typeof payload.as_string === 'string') {
+                    rawNames = payload.as_string.split(/\s*->\s*/);
+                }
 
-        function filterExplorer(val) {
-            const network = getActiveNetwork();
-            if (network) renderLinesExplorer(network, val);
-        }
+                const mappedIds = rawNames
+                    .map(name => {
+                        const clean = name.trim();
+                        const exact = network.stationsByName[clean];
+                        if (exact) return exact.id;
+                        const ci = network.stationList.find(s => s.name.toLowerCase() === clean.toLowerCase());
+                        return ci ? ci.id : null;
+                    })
+                    .filter(Boolean);
 
-        function quickPickStation(field, name) {
-            if (field === 'from') {
-                document.getElementById('fromInput').value = name;
-                state.fromStation = name;
-            } else {
-                document.getElementById('toInput').value = name;
-                state.toStation = name;
+                if (mappedIds.length >= 2) {
+                    updateRoutingEngineBadge('remote', 'CPAN API: Live');
+                    return buildRouteObjectFromStationIds(network, mappedIds, 'remote');
+                }
+                return null;
+            } catch (err) {
+                clearTimeout(timeoutId);
+                console.warn('Remote CPAN API unavailable, using local graph solver:', err.message);
+                updateRoutingEngineBadge('fallback', 'Local Solver');
+                return null;
             }
-            switchTab('route');
-            if (state.fromStation && state.toStation) {
-                calculateRoute();
-            }
         }
 
-        // =========================================================================
-        // 7. SHORTEST PATH ROUTING ENGINE (DIJKSTRA WITH TRANSFER AWARENESS)
-        // =========================================================================
         function findShortestPath(network, startName, endName, minimizeTransfers = true) {
             const startNode = network.stationsByName[startName];
             const endNode = network.stationsByName[endName];
@@ -1682,7 +1747,8 @@
                     legs: [],
                     stops: 0,
                     transfers: 0,
-                    estimatedMinutes: 0
+                    estimatedMinutes: 0,
+                    backendSource: 'local'
                 };
             }
 
@@ -1786,7 +1852,8 @@
                 legs,
                 stops,
                 transfers,
-                estimatedMinutes
+                estimatedMinutes,
+                backendSource: 'local'
             };
         }
 
@@ -1814,6 +1881,8 @@
                 state.toStation = '';
             }
             updatePerlCodeSnippet();
+            const network = getActiveNetwork();
+            if (network) renderMap(network);
         }
 
         function swapStations() {
@@ -1823,18 +1892,149 @@
             fromEl.value = toEl.value;
             toEl.value = tmpVal;
 
-            const tmpState = state.fromStation;
+            const tmpStation = state.fromStation;
             state.fromStation = state.toStation;
-            state.toStation = tmpState;
+            state.toStation = tmpStation;
 
+            updatePerlCodeSnippet();
             if (state.fromStation && state.toStation) {
                 calculateRoute();
             } else {
-                updatePerlCodeSnippet();
+                const network = getActiveNetwork();
+                if (network) renderMap(network);
             }
         }
 
-        function calculateRoute() {
+        function populateStationDatalist(network) {
+            const datalist = document.getElementById('stationsList');
+            datalist.innerHTML = '';
+            const sorted = [...network.stationList].sort((a, b) => a.name.localeCompare(b.name));
+            sorted.forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st.name;
+                datalist.appendChild(opt);
+            });
+        }
+
+        function populateSampleRoutes(network) {
+            const container = document.getElementById('sampleRoutesContainer');
+            container.innerHTML = '<span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">Try:</span>';
+
+            const pairs = [];
+            (network.preferredSamples || []).forEach(([a, b]) => {
+                if (network.stationsByName[a] && network.stationsByName[b]) {
+                    pairs.push([a, b]);
+                }
+            });
+
+            if (pairs.length === 0 && network.stationList.length >= 2) {
+                const first = network.stationList[0].name;
+                const last = network.stationList[network.stationList.length - 1].name;
+                if (first !== last) pairs.push([first, last]);
+            }
+
+            pairs.slice(0, 3).forEach(([a, b]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border border-slate-200/80 transition-colors cursor-pointer truncate max-w-[170px]';
+                btn.textContent = `${a} → ${b}`;
+                btn.title = `${a} to ${b}`;
+                btn.onclick = () => {
+                    document.getElementById('fromInput').value = a;
+                    document.getElementById('toInput').value = b;
+                    state.fromStation = a;
+                    state.toStation = b;
+                    calculateRoute();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function renderLegend(network) {
+            const legend = document.getElementById('mapLegend');
+            legend.innerHTML = '';
+            network.orderedLines.forEach(line => {
+                const isSelected = state.highlightedLineId === line.id;
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.onclick = () => toggleLineHighlight(line.id);
+                item.className = `inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full transition-all cursor-pointer ${
+                    isSelected
+                        ? 'bg-slate-900 text-white shadow-2xs'
+                        : 'hover:bg-slate-100 text-slate-700'
+                }`;
+                item.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${line.color}"></span>
+                    <span class="truncate max-w-[110px]">${escapeHtml(line.name)}</span>
+                `;
+                legend.appendChild(item);
+            });
+        }
+
+        function renderLinesExplorer(network, filterText = '') {
+            const listEl = document.getElementById('linesExplorerList');
+            listEl.innerHTML = '';
+            const query = filterText.trim().toLowerCase();
+
+            network.orderedLines.forEach(line => {
+                const matchingStations = query
+                    ? line.stations.filter(s => s.toLowerCase().includes(query) || line.name.toLowerCase().includes(query))
+                    : line.stations;
+
+                if (query && matchingStations.length === 0) return;
+
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-slate-200 rounded-xl p-3 shadow-2xs';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <button type="button" onclick="toggleLineHighlight('${line.id}'); switchTab('route');" class="inline-flex items-center gap-2 text-left cursor-pointer group">
+                            <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${line.color}"></span>
+                            <span class="text-xs font-bold text-slate-900 group-hover:text-blue-600">${escapeHtml(line.name)}</span>
+                        </button>
+                        <span class="text-[11px] font-mono-code text-slate-400">${line.stations.length} stns</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        ${matchingStations.slice(0, 18).map(stName => `
+                            <button type="button" onclick="pickStationFromExplorer('${escapeHtml(stName.replace(/'/g, "\\'"))}')"
+                                class="text-[11px] px-2 py-0.5 rounded-md bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border border-slate-200/70 transition-colors cursor-pointer">
+                                ${escapeHtml(stName)}
+                            </button>
+                        `).join('')}
+                        ${matchingStations.length > 18 ? `<span class="text-[11px] text-slate-400 px-1.5 py-0.5">+${matchingStations.length - 18} more</span>` : ''}
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function filterExplorer(val) {
+            const network = getActiveNetwork();
+            if (network) renderLinesExplorer(network, val);
+        }
+
+        function pickStationFromExplorer(stationName) {
+            if (!state.fromStation) {
+                document.getElementById('fromInput').value = stationName;
+                state.fromStation = stationName;
+                showToast(`Origin set to ${stationName}`);
+            } else if (!state.toStation && stationName !== state.fromStation) {
+                document.getElementById('toInput').value = stationName;
+                state.toStation = stationName;
+                switchTab('route');
+                calculateRoute();
+                return;
+            } else {
+                document.getElementById('fromInput').value = stationName;
+                state.fromStation = stationName;
+                showToast(`Origin updated to ${stationName}`);
+            }
+            updatePerlCodeSnippet();
+            switchTab('route');
+            const network = getActiveNetwork();
+            if (network) renderMap(network);
+        }
+
+        async function calculateRoute() {
             const network = getActiveNetwork();
             if (!network) return;
 
@@ -1851,8 +2051,21 @@
                 return;
             }
 
-            const minTransfers = document.getElementById('minTransfersToggle').checked;
-            const route = findShortestPath(network, state.fromStation, state.toStation, minTransfers);
+            state.lastRawApiResponse = null;
+            let route = null;
+
+            if (state.useRemoteApi && network.id !== 'custom') {
+                updateRoutingEngineBadge('loading', 'Querying manwar.org...');
+                route = await fetchRemoteCpanRoute(network, state.fromStation, state.toStation);
+            }
+
+            if (!route) {
+                const minTransfers = document.getElementById('minTransfersToggle').checked;
+                route = findShortestPath(network, state.fromStation, state.toStation, minTransfers);
+                if (!state.useRemoteApi || network.id === 'custom') {
+                    updateRoutingEngineBadge('local', 'Local Graph Solver');
+                }
+            }
 
             if (!route) {
                 state.activeRoute = null;
@@ -1884,7 +2097,16 @@
             const itineraryEl = document.getElementById('routeItinerary');
             itineraryEl.classList.remove('hidden');
 
-            document.getElementById('routeBadgeModule').textContent = network.module;
+            const sourceBadge = document.getElementById('routeEngineSourceBadge');
+            if (route.backendSource === 'remote') {
+                sourceBadge.className = 'text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1';
+                sourceBadge.innerHTML = '<i data-lucide="server" class="w-3.5 h-3.5"></i> CPAN Map::Tube Live (manwar.org)';
+            } else {
+                sourceBadge.className = 'text-[11px] font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1';
+                sourceBadge.innerHTML = '<i data-lucide="zap" class="w-3.5 h-3.5"></i> Optimal Graph Path';
+            }
+
+            document.getElementById('routeBadgeModule').textContent = `${network.module} ↗`;
             document.getElementById('metricStops').textContent = route.stops;
             document.getElementById('metricTransfers').textContent = route.transfers;
             document.getElementById('metricTime').textContent = `${route.estimatedMinutes}m`;
@@ -2316,7 +2538,7 @@
         }
 
         // =========================================================================
-        // 10. SIDEBAR TABS, PERL CODE GENERATOR & MODALS
+        // 10. SIDEBAR TABS, PERL CODE GENERATOR & CLI SIMULATOR
         // =========================================================================
         function switchTab(tabName) {
             ['route', 'lines', 'perl'].forEach(t => {
@@ -2334,18 +2556,22 @@
         }
 
         function switchCodeSubTab(subTab) {
-            const isPerl = subTab === 'perl';
-            document.getElementById('subtab-perl').className = isPerl
-                ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-white cursor-pointer'
-                : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer';
-            document.getElementById('subtab-schema').className = !isPerl
-                ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-white cursor-pointer'
-                : 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer';
+            state.codeSubTab = subTab;
+            ['perl', 'cli', 'schema'].forEach(key => {
+                const btn = document.getElementById(`subtab-${key}`);
+                const active = key === subTab;
+                btn.className = active
+                    ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-800 text-white cursor-pointer'
+                    : 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-200 cursor-pointer';
+            });
 
-            document.getElementById('perlCodeContainer').classList.toggle('hidden', !isPerl);
-            document.getElementById('schemaInspectorContainer').classList.toggle('hidden', isPerl);
+            document.getElementById('perlCodeContainer').classList.toggle('hidden', subTab !== 'perl');
+            document.getElementById('cliOutputContainer').classList.toggle('hidden', subTab !== 'cli');
+            document.getElementById('schemaInspectorContainer').classList.toggle('hidden', subTab !== 'schema');
 
-            if (!isPerl) {
+            if (subTab === 'cli') {
+                renderCliSimulator();
+            } else if (subTab === 'schema') {
                 renderSchemaInspector();
             }
         }
@@ -2365,9 +2591,68 @@ my $tube  = ${modName}->new;
 my $route = $tube->get_shortest_route('${fromStr}', '${toStr}');
 
 print "Network : ", $tube->name, "\\n";
+print "Stops   : ", scalar(@{$route->nodes}) - 1, "\\n";
 print "Route   : ", $route->as_string, "\\n";
+
+# Inspect each node & line along the path:
+foreach my $node (@{$route->nodes}) {
+    my @lines = map { $_->name } @{$node->line};
+    printf "  %-28s [%s]\\n", $node->name, join(', ', @lines);
+}
 `;
             document.getElementById('perlCodeBlock').textContent = code;
+            if (state.codeSubTab === 'cli') renderCliSimulator();
+            if (state.codeSubTab === 'schema') renderSchemaInspector();
+        }
+
+        function renderCliSimulator() {
+            const network = getActiveNetwork();
+            const container = document.getElementById('cliOutputContainer');
+            if (!network) {
+                container.innerHTML = '<div class="text-slate-500">No network loaded.</div>';
+                return;
+            }
+
+            const cliMap = network.cliMap || 'London';
+            const fromStr = state.fromStation || (network.preferredSamples[0]?.[0]) || network.stationList[0]?.name || 'Paddington';
+            const toStr = state.toStation || (network.preferredSamples[0]?.[1]) || network.stationList[network.stationList.length - 1]?.name || 'Bank';
+
+            const route = state.activeRoute || findShortestPath(network, fromStr, toStr, true);
+            const nodeNames = route
+                ? route.stationIds.map(id => network.stations[id]?.name || id)
+                : [fromStr, toStr];
+
+            const asStringOutput = route
+                ? nodeNames.join(' -> ')
+                : '(Select two connected stations to preview $route->as_string)';
+
+            const nodeLinesOutput = route
+                ? route.stationIds.map(id => {
+                    const st = network.stations[id];
+                    const lineNames = (st?.lineIds || []).map(lid => network.lines[lid]?.name).filter(Boolean);
+                    return `  ${(st?.name || id).padEnd(26)} [${lineNames.join(', ')}]`;
+                }).join('\n')
+                : '';
+
+            const apiCallPreview = `${state.remoteApiUrl}?map=${encodeURIComponent(cliMap)}&from=${encodeURIComponent(fromStr)}&to=${encodeURIComponent(toStr)}`;
+
+            container.innerHTML = `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                    <div class="text-emerald-400 font-semibold">$ PAGI::FastAPI CPAN Endpoint Request</div>
+                    <div class="text-sky-300 break-all">GET ${escapeHtml(apiCallPreview)}</div>
+                    ${state.lastRawApiResponse ? `<pre class="pt-1 text-emerald-200 whitespace-pre-wrap text-[11px]">${escapeHtml(JSON.stringify(state.lastRawApiResponse, null, 2))}</pre>` : `<div class="pt-1 text-slate-200 whitespace-pre-wrap">${escapeHtml(asStringOutput)}</div>`}
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                    <div class="text-purple-400 font-semibold">$ map-tube CLI Equivalent</div>
+                    <div class="text-sky-300 break-all">$ map-tube --map=${escapeHtml(cliMap)} --start="${escapeHtml(fromStr)}" --end="${escapeHtml(toStr)}"</div>
+                    <div class="pt-1 text-slate-200 whitespace-pre-wrap">${escapeHtml(asStringOutput)}</div>
+                </div>
+                ${nodeLinesOutput ? `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                    <div class="text-amber-300 font-semibold mb-1"># @{$route->nodes} Breakdown</div>
+                    <pre class="whitespace-pre-wrap text-slate-300 text-[11px]">${escapeHtml(nodeLinesOutput)}</pre>
+                </div>` : ''}
+            `;
         }
 
         function renderSchemaInspector() {
@@ -2384,29 +2669,35 @@ print "Route   : ", $route->as_string, "\\n";
 
             container.innerHTML = `
                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1">
-                    <div class="text-emerald-400 font-semibold">// Live Topology Summary</div>
+                    <div class="text-emerald-400 font-semibold">// Topology Summary</div>
                     <div>Format      : ${escapeHtml(network.format)}</div>
-                    <div>Source      : ${escapeHtml(network.repo)}</div>
+                    <div>Source      : ${escapeHtml(network.sourceLabel)}</div>
                     <div>Lines       : ${network.orderedLines.length}</div>
                     <div>Stations    : ${network.stationList.length} (${hubs} multi-line hubs)</div>
                     <div>Edges       : ${network.edges.length} (${transfers} walking/other_link edges)</div>
                 </div>
                 <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
-                    <div class="text-sky-400 font-semibold mb-1">// Sample Lines</div>
+                    <div class="text-sky-400 font-semibold mb-1">// Lines</div>
                     <pre class="whitespace-pre-wrap text-slate-300">${escapeHtml(sampleLines)}</pre>
                 </div>
             `;
         }
 
         function copyPerlCode() {
-            const text = document.getElementById('perlCodeBlock').textContent;
+            let text = document.getElementById('perlCodeBlock').textContent;
+            if (state.codeSubTab === 'cli') {
+                text = document.getElementById('cliOutputContainer').innerText;
+            } else if (state.codeSubTab === 'schema') {
+                text = document.getElementById('schemaInspectorContainer').innerText;
+            }
+
             const temp = document.createElement('textarea');
             temp.value = text;
             document.body.appendChild(temp);
             temp.select();
             try {
                 document.execCommand('copy');
-                showToast('Perl snippet copied to clipboard');
+                showToast('Copied to clipboard');
             } catch (err) {
                 showToast('Unable to copy automatically');
             }
@@ -2419,6 +2710,55 @@ print "Route   : ", $route->as_string, "\\n";
 
         function closeCustomRepoModal() {
             document.getElementById('customRepoModal').classList.add('hidden');
+        }
+
+        function openApiConfigModal() {
+            document.getElementById('useRemoteApiCheckbox').checked = state.useRemoteApi;
+            document.getElementById('remoteApiUrlInput').value = state.remoteApiUrl;
+            document.getElementById('apiConfigModal').classList.remove('hidden');
+        }
+
+        function closeApiConfigModal() {
+            document.getElementById('apiConfigModal').classList.add('hidden');
+        }
+
+        function saveApiConfig() {
+            state.useRemoteApi = document.getElementById('useRemoteApiCheckbox').checked;
+            const urlVal = document.getElementById('remoteApiUrlInput').value.trim();
+            if (urlVal) {
+                state.remoteApiUrl = urlVal;
+            }
+            closeApiConfigModal();
+            if (state.useRemoteApi) {
+                updateRoutingEngineBadge('remote', `CPAN API: ${new URL(state.remoteApiUrl).host}`);
+            } else {
+                updateRoutingEngineBadge('local', 'Local Graph Solver');
+            }
+            if (state.fromStation && state.toStation) {
+                calculateRoute();
+            }
+        }
+
+        function updateRoutingEngineBadge(mode, labelText) {
+            const btn = document.getElementById('routingEngineBadge');
+            const dot = document.getElementById('routingEngineDot');
+            const label = document.getElementById('routingEngineLabel');
+            if (!btn || !dot || !label) return;
+
+            label.textContent = labelText;
+            if (mode === 'remote') {
+                btn.className = 'inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+            } else if (mode === 'loading') {
+                btn.className = 'inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 cursor-pointer';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping';
+            } else if (mode === 'fallback') {
+                btn.className = 'inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 cursor-pointer';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+            } else {
+                btn.className = 'inline-flex items-center gap-1 text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 cursor-pointer';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+            }
         }
 
         function openInfoModal() {
@@ -2457,8 +2797,30 @@ print "Route   : ", $route->as_string, "\\n";
         // =========================================================================
         window.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
-            setupMapInteractions();
-            loadNetwork(state.cityId);
+            if (typeof setupMapInteractions === 'function') {
+                setupMapInteractions();
+            }
+            if (typeof loadNetwork === 'function') {
+                loadNetwork(state.cityId);
+            } else {
+                // Fallback self-contained bootstrap if an earlier function failed to parse
+                const fallbackSource = NETWORK_SOURCES[state.cityId] || Object.values(NETWORK_SOURCES)[0];
+                const fallbackSchema = BUILTIN_NETWORK_SCHEMAS[fallbackSource.id] || Object.values(BUILTIN_NETWORK_SCHEMAS)[0];
+                if (fallbackSource && fallbackSchema && typeof parseMapTubeRawContent === 'function') {
+                    const net = parseMapTubeRawContent(JSON.stringify(fallbackSchema), {
+                        ...fallbackSource,
+                        sourceLabel: 'Built-in Fallback'
+                    });
+                    NETWORK_CACHE[fallbackSource.id] = net;
+                    if (typeof syncHeaderMetadata === 'function') syncHeaderMetadata(fallbackSource);
+                    if (typeof activateNetwork === 'function') {
+                        activateNetwork(net);
+                    } else if (typeof populateStationDatalist === 'function') {
+                        populateStationDatalist(net);
+                        if (typeof renderMap === 'function') renderMap(net);
+                    }
+                }
+            }
         });
     </script>
 </body>
