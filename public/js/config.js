@@ -11,7 +11,7 @@
 // -----------------------------------------------------------------------------
 
 /** Production API base, used when nothing else is configured (see readApiBase). */
-const PRODUCTION_API_BASE = 'https://manwar.org/api/map-tube';
+const PRODUCTION_API_BASE = 'https://manwar.org:8443/api/map-tube';
 
 /** Port the local `pagi-server` listens on during development. */
 const LOCAL_API_PORT = 5000;

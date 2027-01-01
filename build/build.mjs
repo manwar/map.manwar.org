@@ -15,7 +15,7 @@
  * Environment:
  *   MAP_TUBE_API_BASE  API base URL baked into the page (<meta name="map-tube-api">)
  *                      and allowed in the Content-Security-Policy.
- *                      Default: https://manwar.org/api/map-tube
+ *                      Default: https://manwar.org:8443/api/map-tube
  *
  * GitHub Pages cannot send response headers, so the CSP is delivered as a
  * <meta http-equiv> tag instead. (frame-ancestors is not supported there.)
@@ -26,7 +26,7 @@ import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const OUT = 'dist';
-const API_BASE = (process.env.MAP_TUBE_API_BASE || 'https://manwar.org/api/map-tube').replace(/\/+$/, '');
+const API_BASE = (process.env.MAP_TUBE_API_BASE || 'https://manwar.org:8443/api/map-tube').replace(/\/+$/, '');
 const API_ORIGIN = new URL(API_BASE).origin;
 
 rmSync(OUT, { recursive: true, force: true });

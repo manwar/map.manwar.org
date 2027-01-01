@@ -12,6 +12,7 @@ fetched from the API, and every route is computed by Map::Tube on the server.
 ```
 .
 ├── README.md
+├── DEPLOYMENT.md              # how production is set up and how to find faults
 ├── cpanfile                   # server (Perl) dependencies
 ├── package.json               # front-end build tooling (dev dependencies only)
 ├── server/
@@ -43,8 +44,8 @@ fetched from the API, and every route is computed by Map::Tube on the server.
 │       ├── status.js          # connection indicators
 │       └── utils.js           # DOM and formatting helpers
 ├── build/                     # build scripts (fonts, icons, Tailwind config, bundler)
-├── deploy/                    # nginx.conf.example, map-tube-explorer.service
-└── dist/                      # PRODUCTION BUILD output (git-ignored; deploy this)
+├── deploy/                    # map-tube-explorer.service (systemd unit)
+└── dist/                      # PRODUCTION BUILD output (git-ignored; CI builds its own)
 ```
 
 ## Development
@@ -88,7 +89,7 @@ This writes `dist/`, which contains no external dependencies (no CDN scripts, no
 | `dist/assets/fonts/*.woff2` | self-hosted variable fonts |
 
 Asset names contain a content hash, so they can be cached for a year; only `index.html` must be
-revalidated (the nginx example does both).
+revalidated.
 
 ## Deploying
 
@@ -96,66 +97,20 @@ The front end and the API are deployed separately:
 
 | Part | Where | How |
 |---|---|---|
-| Front end | GitHub Pages, `https://map.manwar.org` | GitHub Actions builds `dist/` on every push to `main` |
-| API | DigitalOcean droplet that hosts manwar.org, `https://manwar.org/api/map-tube` | systemd service behind nginx |
+| Front end | GitHub Pages, `https://map.manwar.org` | `.github/workflows/pages.yml` builds `dist/` on every push to `master` |
+| API | The droplet that hosts manwar.org, `https://manwar.org:8443/api/map-tube` | `map-tube-explorer` systemd service; `pagi-server` serves HTTPS itself |
 
-### Front end (GitHub Pages)
+There is no reverse proxy on the droplet. Setup steps, health checks and fault finding are in
+[DEPLOYMENT.md](DEPLOYMENT.md).
 
-Pages cannot serve `public/index.html` directly (it references unbuilt sources), so it deploys the
-built `dist/` through `.github/workflows/pages.yml`.
+To use a different API address, change `MAP_TUBE_API_BASE` in the workflow. The page's
+Content-Security-Policy is generated from it.
 
-1. Repository **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. Same page, **Custom domain**: `map.manwar.org`. Cloudflare keeps the DNS `CNAME`
-   `map` → `<user>.github.io` (set it to *DNS only* while GitHub issues the certificate, then enforce HTTPS).
-3. Push to `main`. The workflow builds with `MAP_TUBE_API_BASE=https://manwar.org/api/map-tube`,
-   which is written into `<meta name="map-tube-api">` and into the CSP `connect-src`.
-
-`public/CNAME` and `public/.nojekyll` are copied into `dist/`. Pages cannot set response headers,
-so the Content-Security-Policy is a `<meta http-equiv>` tag (`frame-ancestors` is not available there).
-
-To use a different API address, change `MAP_TUBE_API_BASE` in the workflow.
-
-### API (DigitalOcean + systemd)
+Updating the API:
 
 ```bash
-# 1. service user and code
-sudo useradd --system --home /opt/map-tube-explorer --shell /usr/sbin/nologin mapexplorer
-sudo git clone <repo-url> /opt/map-tube-explorer
-cd /opt/map-tube-explorer
-
-# 2. Perl dependencies (system-wide so the service user can use them)
-sudo cpanm --installdeps .
-
-# 3. try it by hand first
-sudo -u mapexplorer pagi-server --port 5000 server/map-server.pl
-curl -s localhost:5000/health            # lists the installed maps; Ctrl-C to stop
-
-# 4. systemd
-sudo cp deploy/map-tube-explorer.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now map-tube-explorer
-journalctl -u map-tube-explorer -f       # logs
+cd /opt/map-tube-explorer && sudo git pull --ff-only && sudo systemctl restart map-tube-explorer
 ```
-
-Then add the `location /api/map-tube/` block from `deploy/nginx.conf.example` to the existing
-`manwar.org` server block (and the two `*_zone` / `*_path` lines at `http{}` level), and reload:
-
-```bash
-sudo nginx -t && sudo systemctl reload nginx
-curl -s https://manwar.org/api/map-tube/maps
-curl -sI -H 'Origin: https://map.manwar.org' https://manwar.org/api/map-tube/maps | grep -i access-control
-```
-
-Notes:
-
-* Port 5000 must not be reachable from outside: bind to `127.0.0.1` if your `pagi-server` supports it
-  (`pagi-server --help`) and/or block it with `ufw` or the DigitalOcean cloud firewall.
-* CORS is handled by the app: `https://map.manwar.org` is already in `cors_origins` in
-  `server/conf/explorer.json`. Requests are plain `GET`s, so browsers send no preflight.
-* If Perl lives in perlbrew/plenv under `/home`, set `ProtectHome=false` (or `read-only`) in the unit and
-  point `ExecStart` at that `pagi-server`.
-* If manwar.org is proxied by Cloudflare, the `/api/map-tube/` responses can also be cached there.
-* Updating: `cd /opt/map-tube-explorer && sudo git pull && sudo systemctl restart map-tube-explorer`.
 
 ## API
 
